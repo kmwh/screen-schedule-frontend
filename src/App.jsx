@@ -245,7 +245,7 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#18191e] text-[#dadde6]">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#0e0f12] text-zinc-200 antialiased">
       {/* 1. Left Sidebar */}
       <Sidebar
         activeMode={activeMode}

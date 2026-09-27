@@ -16,22 +16,23 @@ export const Header = ({
   };
 
   return (
-    <header className="h-14 border-b border-[#282a35] bg-[#141519] px-5 flex items-center justify-between z-10 select-none">
+    <header className="h-14 border-b border-white/[0.08] bg-[#0e0f12] px-5 flex items-center justify-between z-10 select-none">
       {/* Left: Mode Title */}
       <div className="flex items-center gap-3">
-        <h2 className="text-xs font-semibold text-[#dadde6] tracking-tight">
+        <h2 className="text-xs font-semibold text-zinc-100 tracking-tight">
           {titles[activeMode] || '바탕화면 생성기'}
         </h2>
       </div>
 
       {/* Center: Minimalist Tab Switcher */}
-      <div className="flex items-center p-0.5 bg-[#1b1c22] border border-[#292b36] rounded-md">
+      <div className="flex items-center p-1 bg-white/[0.03] border border-white/[0.06] rounded-lg">
         <button
+          type="button"
           onClick={() => setActiveTab('edit')}
-          className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs transition-all cursor-pointer ${
             activeTab === 'edit'
-              ? 'bg-[#282a35] text-[#edf0f7] font-medium border border-[#3a3d4c] shadow-sm'
-              : 'text-[#8e92a2] hover:text-[#dadde6]'
+              ? 'bg-white/[0.08] text-white font-medium border border-white/[0.1] shadow-xs'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
           }`}
         >
           <Edit3 className="w-3.5 h-3.5" />
@@ -39,11 +40,12 @@ export const Header = ({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('preview')}
-          className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs transition-all cursor-pointer ${
             activeTab === 'preview'
-              ? 'bg-[#282a35] text-[#edf0f7] font-medium border border-[#3a3d4c] shadow-sm'
-              : 'text-[#8e92a2] hover:text-[#dadde6]'
+              ? 'bg-white/[0.08] text-white font-medium border border-white/[0.1] shadow-xs'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
           }`}
         >
           <Eye className="w-3.5 h-3.5" />
@@ -54,18 +56,19 @@ export const Header = ({
       {/* Right: Export Button */}
       <div className="flex items-center gap-2">
         <button
+          type="button"
           onClick={onDownload}
           disabled={isExporting}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium text-xs transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
             isExporting
-              ? 'bg-[#22242d] text-[#6e7281] cursor-not-allowed border border-[#313442]'
-              : 'bg-[#dadde6] hover:bg-[#eff1f6] text-[#141519] font-semibold shadow-sm active:scale-[0.98]'
+              ? 'bg-white/[0.04] text-zinc-500 cursor-not-allowed border border-white/[0.08]'
+              : 'bg-[#5ea881] hover:bg-[#6ec297] text-zinc-950 font-semibold shadow-xs active:scale-[0.98]'
           }`}
           title={`${resolutionWidth} × ${resolutionHeight} 해상도 다운로드`}
         >
           {isExporting ? (
             <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8e92a2]" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-400" />
               <span>내보내는 중...</span>
             </>
           ) : (

@@ -38,7 +38,7 @@ export const Sidebar = ({
 
   return (
     <aside
-      className={`relative flex flex-col bg-[#131418] border-r border-white/[0.06] transition-all duration-200 z-20 select-none ${
+      className={`relative flex flex-col bg-[#101114] border-r border-white/[0.06] transition-all duration-200 z-20 select-none ${
         isCollapsed ? 'w-14' : 'w-[220px]'
       }`}
     >
@@ -80,7 +80,7 @@ export const Sidebar = ({
       {/* Navigation List */}
       <div className="flex-1 py-3 px-2 space-y-1">
         {!isCollapsed && (
-          <div className="px-2 pb-1.5 text-[10px] font-medium tracking-wider text-[#7d8191] uppercase">
+          <div className="px-2 pb-1.5 text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
             모드
           </div>
         )}
@@ -92,14 +92,14 @@ export const Sidebar = ({
             <button
               key={item.id}
               onClick={() => setActiveMode(item.id)}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left transition-colors text-xs ${
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all text-xs cursor-pointer ${
                 isActive
-                  ? 'bg-[#232530] text-[#edf0f7] font-medium border border-[#333646] shadow-sm'
-                  : 'text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1c1d24]'
+                  ? 'bg-[#5ea881]/15 text-[#71cf9d] font-medium border border-[#5ea881]/30 shadow-xs'
+                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent'
               }`}
               title={isCollapsed ? item.label : undefined}
             >
-              <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-[#edf0f7]' : 'text-[#8e92a2]'}`} />
+              <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-[#71cf9d]' : 'text-zinc-500'}`} />
               {!isCollapsed && (
                 <span className="truncate">{item.label}</span>
               )}

@@ -644,9 +644,9 @@ export const ScheduleEditor = ({
       }`}
     >
       {/* 1. Schedule Switcher & Multi-schedule Tabs Row */}
-      <div className="px-5 py-2.5 border-b border-[#252835] bg-[#14151a] flex items-center justify-between gap-3 overflow-x-auto scrollbar-thin">
+      <div className="px-5 py-2.5 border-b border-white/[0.06] bg-[#101114] flex items-center justify-between gap-3 overflow-x-auto scrollbar-thin">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#8e92a2] mr-1 flex-shrink-0 select-none">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 mr-1 flex-shrink-0 select-none">
             <Calendar className="w-3.5 h-3.5 text-[#5ea881]" />
             <span>스케줄:</span>
           </div>
@@ -661,20 +661,20 @@ export const ScheduleEditor = ({
                   onClick={() => handleSelectSchedule(sch.id)}
                   className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border select-none ${
                     isActive
-                      ? 'bg-[#222533] text-white border-[#5ea881]/80 shadow-xs ring-1 ring-[#5ea881]/30'
-                      : 'bg-[#181a22] text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1f212c] border-[#292b38]'
+                      ? 'bg-[#5ea881]/15 text-white border-[#5ea881]/50 shadow-xs ring-1 ring-[#5ea881]/25'
+                      : 'bg-white/[0.03] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] border-white/[0.06]'
                   }`}
                   title={`'${sch.name}' 스케줄 선택 (일정 ${count}개)`}
                 >
                   {isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#5ea881] flex-shrink-0 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#5ea881] flex-shrink-0" />
                   )}
                   <span className="truncate max-w-[130px]">{sch.name}</span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono flex-shrink-0 ${
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono flex-shrink-0 ${
                       isActive
                         ? 'bg-[#5ea881]/20 text-[#71cf9d]'
-                        : 'bg-[#262835] text-[#7d8191]'
+                        : 'bg-white/[0.06] text-zinc-400'
                     }`}
                   >
                     {count}
@@ -689,7 +689,7 @@ export const ScheduleEditor = ({
                       <button
                         type="button"
                         onClick={() => openRenameModal(sch)}
-                        className="p-1 rounded hover:bg-white/10 text-[#8e92a2] hover:text-white transition-colors"
+                        className="p-1 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
                         title="스케줄 이름 변경"
                       >
                         <Edit2 className="w-3 h-3" />
@@ -697,7 +697,7 @@ export const ScheduleEditor = ({
                       <button
                         type="button"
                         onClick={() => handleDuplicateSchedule(sch.id)}
-                        className="p-1 rounded hover:bg-white/10 text-[#8e92a2] hover:text-white transition-colors"
+                        className="p-1 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
                         title="스케줄 복제"
                       >
                         <Copy className="w-3 h-3" />
@@ -706,7 +706,7 @@ export const ScheduleEditor = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteSchedule(sch.id)}
-                          className="p-1 rounded hover:bg-rose-500/20 text-[#8e92a2] hover:text-rose-400 transition-colors"
+                          className="p-1 rounded-md hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400 transition-colors"
                           title="스케줄 삭제"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -722,7 +722,7 @@ export const ScheduleEditor = ({
             <button
               type="button"
               onClick={openCreateModal}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#181a24] hover:bg-[#202330] text-[#71cf9d] hover:text-[#8ee6b4] text-xs font-medium border border-dashed border-[#5ea881]/40 hover:border-[#5ea881] transition-all cursor-pointer shadow-xs active:scale-[0.98]"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.02] hover:bg-white/[0.05] text-[#71cf9d] hover:text-[#8ee6b4] text-xs font-medium border border-dashed border-[#5ea881]/40 hover:border-[#5ea881] transition-all cursor-pointer shadow-xs active:scale-[0.98]"
               title="새로운 스케줄 생성"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -733,9 +733,10 @@ export const ScheduleEditor = ({
       </div>
 
       {/* 2. Action Toolbar */}
-      <div className="px-5 py-3 border-b border-[#282a35] bg-[#141519] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-5 py-3 border-b border-white/[0.06] bg-[#0e0f12] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => {
               setSelectedItem(null);
               setModalDay('mon');
@@ -744,27 +745,29 @@ export const ScheduleEditor = ({
               setModalEnd('11:00');
               setModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#dadde6] hover:bg-[#eff1f6] text-[#141519] text-xs font-semibold shadow-sm transition-all active:scale-[0.98]"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5ea881] hover:bg-[#6ec297] text-zinc-950 text-xs font-semibold shadow-xs transition-all active:scale-[0.98] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>일정 추가</span>
           </button>
 
           <button
+            type="button"
             onClick={handleClearAll}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[#7d8191] hover:text-[#c2c5d2] hover:bg-[#1c1d24] text-xs transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 text-xs transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>비우기</span>
           </button>
 
-          <span className="text-[#3b3e4c] mx-0.5">|</span>
+          <span className="text-white/10 mx-0.5">|</span>
 
           {/* 스케줄 동기화 상태 및 즉시 저장 */}
           {!isLoggedIn ? (
             <button
+              type="button"
               onClick={() => openAuthModal('save_schedule')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1f212c] hover:bg-[#282a38] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-all border border-[#34384c] shadow-xs group"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white text-xs font-medium transition-all border border-white/[0.08] shadow-xs group cursor-pointer"
               title="구글 로그인 시 스케줄 변경 사항이 드라이브에 자동으로 동기화됩니다."
             >
               <Lock className="w-3.5 h-3.5 text-amber-400/80 group-hover:text-amber-300" />
@@ -772,14 +775,15 @@ export const ScheduleEditor = ({
             </button>
           ) : (
             <button
+              type="button"
               onClick={onSaveSchedule}
               disabled={isSyncing}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all border shadow-xs ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border shadow-xs cursor-pointer ${
                 isSyncing || syncStatus === 'saving'
-                  ? 'bg-[#1b2535] text-[#93c5fd] border-[#2563eb]/40 cursor-wait'
+                  ? 'bg-blue-500/15 text-blue-300 border-blue-500/30 cursor-wait'
                   : syncStatus === 'error'
-                  ? 'bg-amber-950/30 text-amber-400 border-amber-600/40 hover:bg-amber-900/40 cursor-pointer'
-                  : 'bg-[#16291e] hover:bg-[#1f3829] text-[#71cf9d] border-[#276743] cursor-pointer'
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
+                  : 'bg-[#5ea881]/15 hover:bg-[#5ea881]/25 text-[#71cf9d] border-[#5ea881]/40'
               }`}
               title={
                 isSyncing || syncStatus === 'saving'
@@ -791,12 +795,12 @@ export const ScheduleEditor = ({
             >
               {isSyncing || syncStatus === 'saving' ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#93c5fd]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-300" />
                   <span>동기화 중...</span>
                 </>
               ) : syncStatus === 'error' ? (
                 <>
-                  <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
                   <span>동기화 실패</span>
                 </>
               ) : (
@@ -810,6 +814,7 @@ export const ScheduleEditor = ({
 
           {/* 구글 드라이브에서 불러오기 */}
           <button
+            type="button"
             onClick={() => {
               if (!isLoggedIn) {
                 openAuthModal('load');
@@ -818,38 +823,38 @@ export const ScheduleEditor = ({
               }
             }}
             disabled={isSyncing}
-            className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1c1d24] text-xs transition-colors border border-[#292b36]"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/[0.06] text-xs transition-colors border border-white/[0.08] cursor-pointer"
             title={isLoggedIn ? '구글 드라이브에서 스케줄 불러오기' : '구글 로그인 후 불러오기'}
           >
             {isLoggedIn ? (
-              <CloudDownload className="w-3.5 h-3.5 text-[#73a2e6]" />
+              <CloudDownload className="w-3.5 h-3.5 text-[#5ea881]" />
             ) : (
-              <Lock className="w-3 h-3 text-[#6e7281]" />
+              <Lock className="w-3 h-3 text-zinc-500" />
             )}
             <span>불러오기</span>
           </button>
         </div>
 
         {/* Time Range Selector (0시~24시 지원) */}
-        <div className="flex items-center gap-2 text-xs text-[#8e92a2] font-mono">
-          <Clock className="w-3.5 h-3.5 text-[#6e7281]" />
-          <span className="text-[#6e7281]">시간:</span>
+        <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
+          <Clock className="w-3.5 h-3.5 text-zinc-500" />
+          <span className="text-zinc-500 font-sans">시간대:</span>
           <select
             value={startHour}
             onChange={(e) => handleStartHourChange(e.target.value)}
-            className="bg-[#1b1c22] border border-[#292b36] rounded px-2 py-1 text-[#dadde6] text-xs focus:outline-none"
+            className="bg-white/[0.03] border border-white/[0.08] rounded-md px-2 py-1 text-zinc-200 text-xs focus:outline-none focus:border-[#5ea881]/60"
           >
             {Array.from({ length: 24 }, (_, i) => i).map((h) => (
-              <option key={h} value={h}>
+              <option key={h} value={h} className="bg-[#15161c] text-zinc-200">
                 {String(h).padStart(2, '0')}:00
               </option>
             ))}
           </select>
-          <span className="text-[#525666]">~</span>
+          <span className="text-zinc-600">~</span>
           <select
             value={endHour}
             onChange={(e) => handleEndHourChange(e.target.value)}
-            className="bg-white/[0.03] border border-white/[0.08] rounded-md px-2 py-1 text-zinc-200 text-xs focus:outline-none focus:border-white/[0.25]"
+            className="bg-white/[0.03] border border-white/[0.08] rounded-md px-2 py-1 text-zinc-200 text-xs focus:outline-none focus:border-[#5ea881]/60"
           >
             {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
               <option key={h} value={h} className="bg-[#15161c] text-zinc-200">
@@ -865,21 +870,21 @@ export const ScheduleEditor = ({
 
       {/* Interactive Timetable Grid (좌우 연속 일정 연결 & 마우스 상하/좌우 조절) */}
       <div className="flex-1 overflow-auto p-5">
-        <div className="min-w-[800px] bg-[#1a1b22] border border-[#272936] rounded-lg overflow-hidden shadow-sm">
+        <div className="min-w-[800px] bg-[#111215] border border-white/[0.06] rounded-xl overflow-hidden shadow-xs">
           {/* Day Header Row */}
-          <div className="grid grid-cols-[68px_repeat(7,1fr)] bg-[#1f212a] border-b border-[#272936] text-xs sticky top-0 z-20">
-            <div className="p-2.5 text-center text-[#7d8191] border-r border-[#272936] font-mono text-[11px]">
+          <div className="grid grid-cols-[68px_repeat(7,1fr)] bg-[#141519] border-b border-white/[0.06] text-xs sticky top-0 z-20">
+            <div className="p-2.5 text-center text-zinc-500 border-r border-white/[0.06] font-mono text-[11px]">
               시간
             </div>
             {DAYS_OF_WEEK.map((d) => (
               <div
                 key={d.key}
-                className="p-2.5 text-center border-r last:border-r-0 border-[#272936]"
+                className="p-2.5 text-center border-r last:border-r-0 border-white/[0.06]"
               >
-                <div className="text-[10px] text-[#7d8191] uppercase tracking-wider font-medium">
+                <div className="text-[10px] text-zinc-500 uppercase tracking-wider font-medium">
                   {d.en}
                 </div>
-                <div className="text-xs font-semibold text-[#dadde6] mt-0.5">{d.label}</div>
+                <div className="text-xs font-semibold text-zinc-200 mt-0.5">{d.label}</div>
               </div>
             ))}
           </div>
@@ -890,12 +895,12 @@ export const ScheduleEditor = ({
             style={{ height: `${totalHeight}px` }}
           >
             {/* Time Axis Column */}
-            <div className="border-r border-[#272936] bg-[#191a21] flex flex-col h-full z-10 select-none">
+            <div className="border-r border-white/[0.06] bg-[#0e0f12]/60 flex flex-col h-full z-10 select-none">
               {hours.map((hour) => (
                 <div
                   key={hour}
                   style={{ height: `${HOUR_HEIGHT}px` }}
-                  className="p-1.5 text-center text-[11px] text-[#7d8191] font-mono border-b border-[#272936] flex items-start justify-center pt-2"
+                  className="p-1.5 text-center text-[11px] text-zinc-500 font-mono border-b border-white/[0.04] flex items-start justify-center pt-2"
                 >
                   {String(hour).padStart(2, '0')}:00
                 </div>
@@ -913,14 +918,14 @@ export const ScheduleEditor = ({
                   <div
                     key={d.key}
                     onMouseDown={(e) => handleColumnMouseDown(e, d.key)}
-                    className="relative h-full border-r last:border-r-0 border-[#272936] cursor-crosshair"
+                    className="relative h-full border-r last:border-r-0 border-white/[0.06] cursor-crosshair"
                     title={`${d.label}: 클릭하거나 드래그하여 일정 추가`}
                   >
                     {hours.map((hour) => (
                       <div
                         key={hour}
                         style={{ height: `${HOUR_HEIGHT}px` }}
-                        className="border-b border-[#232530] hover:bg-[#232532]/40 transition-colors pointer-events-none"
+                        className="border-b border-white/[0.04] hover:bg-white/[0.02] transition-colors pointer-events-none"
                       />
                     ))}
 
@@ -1093,12 +1098,12 @@ export const ScheduleEditor = ({
             <div className="flex items-center justify-between pb-3 border-b border-[#2a2d3c]">
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-[#5ea881]" />
-                <h3 className="text-sm font-semibold text-[#dadde6]">새 스케줄 생성</h3>
+                <h3 className="text-sm font-semibold text-zinc-100">새 스케줄 생성</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setCreateModalOpen(false)}
-                className="text-[#7d8191] hover:text-[#dadde6] p-1 rounded hover:bg-[#282a38] transition-colors cursor-pointer"
+                className="text-zinc-400 hover:text-zinc-200 p-1 rounded-md hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1106,7 +1111,7 @@ export const ScheduleEditor = ({
 
             <form onSubmit={handleCreateSchedule} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#9ca1b0] mb-1.5">
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
                   스케줄 이름
                 </label>
                 <input
@@ -1116,36 +1121,36 @@ export const ScheduleEditor = ({
                   onChange={(e) => setNewScheduleName(e.target.value)}
                   placeholder="예: 2학기 시간표, 운동 루틴, 시험 기간 등"
                   maxLength={40}
-                  className="w-full bg-[#16171e] border border-[#2d3040] focus:border-[#5ea881] rounded-lg px-3 py-2 text-xs text-[#dadde6] placeholder-[#5a5e70] focus:outline-none transition-colors"
+                  className="w-full bg-white/[0.03] border border-white/[0.08] focus:border-[#5ea881]/60 focus:ring-1 focus:ring-[#5ea881]/40 rounded-lg px-3 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none transition-colors"
                 />
               </div>
 
-              <label className="flex items-start gap-2.5 p-3 rounded-lg bg-[#16171e] border border-[#292c3a] cursor-pointer hover:bg-[#1b1d26] transition-colors">
+              <label className="flex items-start gap-2.5 p-3 rounded-lg bg-white/[0.02] border border-white/[0.06] cursor-pointer hover:bg-white/[0.04] transition-colors">
                 <input
                   type="checkbox"
                   checked={copyCurrentEvents}
                   onChange={(e) => setCopyCurrentEvents(e.target.checked)}
-                  className="w-4 h-4 mt-0.5 rounded accent-[#5ea881] bg-[#1a1b22] border-[#323647] cursor-pointer flex-shrink-0"
+                  className="w-4 h-4 mt-0.5 rounded accent-[#5ea881] bg-white/[0.04] border-white/20 cursor-pointer flex-shrink-0"
                 />
                 <div className="text-xs">
-                  <span className="text-[#dadde6] font-medium">현재 스케줄 일정 복사</span>
-                  <span className="text-[#7d8191] block text-[11px] mt-0.5 leading-relaxed">
+                  <span className="text-zinc-200 font-medium">현재 스케줄 일정 복사</span>
+                  <span className="text-zinc-500 block text-[11px] mt-0.5 leading-relaxed">
                     '{activeSchedule.name}'의 일정({(activeSchedule.items || []).length}개)과 시간 설정을 복사하여 생성합니다.
                   </span>
                 </div>
               </label>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2a2d3c]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#252834] hover:bg-[#2d3040] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white text-xs font-medium transition-colors border border-white/[0.08] cursor-pointer"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#5ea881] hover:bg-[#68b88f] text-[#121316] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-[#5ea881] hover:bg-[#6ec297] text-zinc-950 text-xs font-semibold shadow-xs transition-colors cursor-pointer active:scale-[0.98]"
                 >
                   생성하기
                 </button>
@@ -1162,18 +1167,18 @@ export const ScheduleEditor = ({
           onClick={() => setRenameModalData({ isOpen: false, scheduleId: null, name: '' })}
         >
           <div
-            className="bg-[#1e2029] border border-[#2e3142] rounded-xl shadow-2xl w-full max-w-sm p-5 select-none"
+            className="bg-[#131418] border border-white/[0.08] rounded-xl shadow-2xl w-full max-w-sm p-5 select-none"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[#2a2d3c]">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
               <div className="flex items-center gap-2">
                 <Edit2 className="w-4 h-4 text-[#5ea881]" />
-                <h3 className="text-sm font-semibold text-[#dadde6]">스케줄 이름 변경</h3>
+                <h3 className="text-sm font-semibold text-zinc-100">스케줄 이름 변경</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setRenameModalData({ isOpen: false, scheduleId: null, name: '' })}
-                className="text-[#7d8191] hover:text-[#dadde6] p-1 rounded hover:bg-[#282a38] transition-colors cursor-pointer"
+                className="text-zinc-400 hover:text-zinc-200 p-1 rounded-md hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1181,7 +1186,7 @@ export const ScheduleEditor = ({
 
             <form onSubmit={handleRenameSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#9ca1b0] mb-1.5">
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
                   새 이름
                 </label>
                 <input
@@ -1192,21 +1197,21 @@ export const ScheduleEditor = ({
                     setRenameModalData((prev) => ({ ...prev, name: e.target.value }))
                   }
                   maxLength={40}
-                  className="w-full bg-[#16171e] border border-[#2d3040] focus:border-[#5ea881] rounded-lg px-3 py-2 text-xs text-[#dadde6] focus:outline-none transition-colors"
+                  className="w-full bg-white/[0.03] border border-white/[0.08] focus:border-[#5ea881]/60 focus:ring-1 focus:ring-[#5ea881]/40 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none transition-colors"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2a2d3c]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
                 <button
                   type="button"
                   onClick={() => setRenameModalData({ isOpen: false, scheduleId: null, name: '' })}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#252834] hover:bg-[#2d3040] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white text-xs font-medium transition-colors border border-white/[0.08] cursor-pointer"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#5ea881] hover:bg-[#68b88f] text-[#121316] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-[#5ea881] hover:bg-[#6ec297] text-zinc-950 text-xs font-semibold shadow-xs transition-colors cursor-pointer active:scale-[0.98]"
                 >
                   변경 완료
                 </button>

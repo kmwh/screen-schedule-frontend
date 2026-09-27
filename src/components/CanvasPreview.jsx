@@ -244,24 +244,24 @@ export const CanvasPreview = ({
   };
 
   return (
-    <div className="relative flex-1 h-full bg-[#18191e] flex flex-col overflow-hidden select-none">
+    <div className="relative flex-1 h-full bg-[#0e0f12] flex flex-col overflow-hidden select-none">
       {/* Top Preview Controls Bar */}
-      <div className="h-10 px-4 bg-[#141519] border-b border-[#282a35] flex items-center justify-between text-xs text-[#8e92a2] z-20 flex-shrink-0">
+      <div className="h-10 px-4 bg-[#111215] border-b border-white/[0.08] flex items-center justify-between text-xs text-zinc-400 z-20 flex-shrink-0">
         <div className="flex items-center gap-2.5">
-          <span className="font-semibold text-[#dadde6]">
+          <span className="font-semibold text-zinc-200">
             미리보기
           </span>
-          <span className="text-[#363948]">|</span>
-          <span className="font-mono text-[11px] text-[#6e7281]">
+          <span className="text-white/10">|</span>
+          <span className="font-mono text-[11px] text-zinc-500">
             {canvasWidth} × {canvasHeight}
           </span>
         </div>
 
         <div className="flex items-center gap-3">
           {/* Workspace Background Tone Selector */}
-          <div className="flex items-center gap-1.5 text-[11px] text-[#8e92a2]">
-            <span className="text-[#6e7281] hidden md:inline">배경 톤:</span>
-            <div className="flex items-center bg-[#1b1c22] border border-[#292b36] p-0.5 rounded">
+          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+            <span className="text-zinc-500 hidden md:inline">배경 톤:</span>
+            <div className="flex items-center bg-white/[0.03] border border-white/[0.06] p-0.5 rounded-lg">
               {[
                 { id: 'gray', label: '슬레이트 (권장)' },
                 { id: 'dark', label: '어둡게' },
@@ -269,11 +269,12 @@ export const CanvasPreview = ({
               ].map((tone) => (
                 <button
                   key={tone.id}
+                  type="button"
                   onClick={() => setPreviewBgTone(tone.id)}
-                  className={`px-2 py-0.5 rounded text-[10px] transition-colors ${
+                  className={`px-2 py-0.5 rounded-md text-[10px] transition-colors cursor-pointer ${
                     previewBgTone === tone.id
-                      ? 'bg-[#282a35] text-[#edf0f7] font-medium shadow-sm'
-                      : 'text-[#8e92a2] hover:text-[#dadde6]'
+                      ? 'bg-white/[0.08] text-white font-medium shadow-xs border border-white/[0.1]'
+                      : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                   title={`미리보기 작업대: ${tone.label}`}
                 >
@@ -284,35 +285,38 @@ export const CanvasPreview = ({
           </div>
 
           {/* Zoom Controls */}
-          <div className="flex items-center gap-1 bg-[#1b1c22] border border-[#292b36] p-0.5 rounded">
+          <div className="flex items-center gap-1 bg-white/[0.03] border border-white/[0.06] p-0.5 rounded-lg">
             <button
+              type="button"
               onClick={() => setZoomMultiplier((z) => Math.max(0.4, Number((z - 0.15).toFixed(2))))}
-              className="p-1 hover:text-[#edf0f7] hover:bg-[#252834] rounded text-[#8e92a2] transition-colors"
+              className="p-1 hover:text-white hover:bg-white/[0.06] rounded-md text-zinc-400 transition-colors cursor-pointer"
               title="축소"
             >
               <ZoomOut className="w-3 h-3" />
             </button>
 
-            <span className="font-mono text-[10px] px-1.5 min-w-[44px] text-center text-[#dadde6] font-medium">
+            <span className="font-mono text-[10px] px-1.5 min-w-[44px] text-center text-zinc-200 font-medium">
               {Math.round(scale * 100)}%
             </span>
 
             <button
+              type="button"
               onClick={() => setZoomMultiplier((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
-              className="p-1 hover:text-[#edf0f7] hover:bg-[#252834] rounded text-[#8e92a2] transition-colors"
+              className="p-1 hover:text-white hover:bg-white/[0.06] rounded-md text-zinc-400 transition-colors cursor-pointer"
               title="확대"
             >
               <ZoomIn className="w-3 h-3" />
             </button>
 
-            <div className="w-[1px] h-3 bg-[#292b36] mx-0.5" />
+            <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
 
             <button
+              type="button"
               onClick={() => setZoomMultiplier(1)}
-              className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+              className={`px-2 py-0.5 rounded-md text-[10px] transition-colors cursor-pointer ${
                 zoomMultiplier === 1
-                  ? 'bg-[#282a35] text-[#edf0f7] font-medium'
-                  : 'text-[#8e92a2] hover:text-[#dadde6]'
+                  ? 'bg-white/[0.08] text-white font-medium border border-white/[0.1]'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
               title="화면 맞춤"
             >

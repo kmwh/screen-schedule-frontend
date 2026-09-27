@@ -52,25 +52,26 @@ export const GoogleAuthModal = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none">
-      <div className="w-full max-w-md bg-[#1c1e26] border border-[#2e3242] rounded-xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-w-md bg-[#131418] border border-white/[0.08] rounded-xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#282b3a] flex items-center justify-between bg-[#181a20]">
+        <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between bg-[#101114]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#272a38] border border-[#393d52] flex items-center justify-center text-white">
+            <div className="w-8 h-8 rounded-lg bg-[#5ea881]/15 border border-[#5ea881]/30 flex items-center justify-center text-[#71cf9d]">
               <Cloud className="w-4 h-4 text-[#5ea881]" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-[#f0f2f7]">
+              <h3 className="text-sm font-semibold text-zinc-100">
                 구글 드라이브 연동 & 로그인
               </h3>
-              <p className="text-[11px] text-[#8e92a2]">
+              <p className="text-[11px] text-zinc-500">
                 deskcanvas 폴더 클라우드 백업 및 저장
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={closeAuthModal}
-            className="p-1 rounded-md text-[#7d8191] hover:text-[#dadde6] hover:bg-[#252836] transition-colors"
+            className="p-1 rounded-md text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -79,14 +80,14 @@ export const GoogleAuthModal = () => {
         {/* Content */}
         <div className="p-5 space-y-4">
           {/* Reason Notification Banner */}
-          <div className="p-3 rounded-lg bg-[#242735] border border-[#373b50] flex items-start gap-2.5 text-xs text-[#d1d5e2]">
+          <div className="p-3 rounded-lg bg-[#5ea881]/10 border border-[#5ea881]/25 flex items-start gap-2.5 text-xs text-zinc-200">
             <Cloud className="w-4 h-4 text-[#71cf9d] flex-shrink-0 mt-0.5" />
             <div className="leading-relaxed">{getReasonText()}</div>
           </div>
 
           {errorMsg && (
-            <div className="p-3 rounded-lg bg-red-950/40 border border-red-800/40 flex items-start gap-2 text-xs text-red-300">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-400" />
+            <div className="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 flex items-start gap-2 text-xs text-rose-300">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-400" />
               <div className="leading-relaxed">{errorMsg}</div>
             </div>
           )}
@@ -94,9 +95,10 @@ export const GoogleAuthModal = () => {
           {/* Google Login Button */}
           <div className="space-y-2 pt-1">
             <button
+              type="button"
               onClick={handleRealLogin}
               disabled={isLoading}
-              className="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-md transition-all active:scale-[0.99] disabled:opacity-60"
+              className="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-md transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -131,11 +133,12 @@ export const GoogleAuthModal = () => {
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-[#282b3a] bg-[#15161b] flex items-center justify-between text-[11px] text-[#6e7281]">
+        <div className="px-5 py-3 border-t border-white/[0.06] bg-[#101114] flex items-center justify-between text-[11px] text-zinc-500">
           <span>저장 위치: Google Drive ➔ `deskcanvas` 폴더</span>
           <button
+            type="button"
             onClick={closeAuthModal}
-            className="px-3 py-1 rounded bg-[#22242f] hover:bg-[#2b2d3b] text-[#dadde6] text-xs transition-colors"
+            className="px-3 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 text-xs transition-colors border border-white/[0.06] cursor-pointer"
           >
             닫기
           </button>
