@@ -1,19 +1,18 @@
 import React from 'react';
 import { DAYS_OF_WEEK, COLOR_TAGS, GRADIENT_PRESETS } from '../constants/defaults';
 import { isDarkColor, hexToRgba } from '../utils/colorUtils';
+import {
+  DAY_INDEX,
+  INDEX_TO_DAY,
+  parseTimeToMinutes,
+  formatMinutesToTime,
+  groupConnectedEvents,
+} from '../utils/scheduleLayout';
 import { Check } from 'lucide-react';
 
-const parseTimeToMinutes = (timeStr, fallback = 0) => {
-  if (!timeStr || typeof timeStr !== 'string') return fallback;
-  const [h, m] = timeStr.split(':').map(Number);
-  const hour = isNaN(h) ? 0 : h;
-  const minute = isNaN(m) ? 0 : m;
-  return hour * 60 + minute;
-};
-
-// Layout day events with time-proportional top/height and side-by-side clustering for overlaps
-const layoutTimelineDayEvents = (events, startHour, endHour) => {
-  if (!events || events.length === 0) return [];
+// Layout connected multi-day events on the timeline canvas
+const layoutConnectedTimelineEvents = (groups, startHour, endHour) => {
+  if (!groups || groups.length === 0) return [];
 
   const minBoundary = startHour * 60;
   const maxBoundary = endHour * 60;
@@ -21,91 +20,49 @@ const layoutTimelineDayEvents = (events, startHour, endHour) => {
 
   if (totalSpan <= 0) return [];
 
-  const parsed = events
-    .map((event) => {
-      const startM = parseTimeToMinutes(event.start, minBoundary);
-      const rawEndM = parseTimeToMinutes(event.end, minBoundary + 60);
+  const parsed = groups
+    .map((group) => {
+      const startM = parseTimeToMinutes(group.start, minBoundary);
+      const rawEndM = parseTimeToMinutes(group.end, minBoundary + 60);
       const endM = Math.max(startM + 15, rawEndM);
+      const spanDays = group.endDayIdx - group.startDayIdx + 1;
+
       return {
-        event,
+        group,
         startM,
         endM,
         duration: endM - startM,
+        startDayIdx: group.startDayIdx,
+        endDayIdx: group.endDayIdx,
+        spanDays,
       };
     })
     .filter((item) => item.endM > minBoundary && item.startM < maxBoundary);
 
   if (parsed.length === 0) return [];
 
-  // Sort strictly in chronological order by start time!
+  // Sort strictly in chronological order by start time
   parsed.sort((a, b) => a.startM - b.startM || b.duration - a.duration);
 
-  // Group into overlapping clusters
-  const clusters = [];
-  let currentCluster = [];
-  let clusterEnd = -1;
+  return parsed.map((item) => {
+    const clampedStart = Math.max(minBoundary, item.startM);
+    const clampedEnd = Math.min(maxBoundary, item.endM);
 
-  parsed.forEach((item) => {
-    if (currentCluster.length === 0) {
-      currentCluster.push(item);
-      clusterEnd = item.endM;
-    } else if (item.startM < clusterEnd) {
-      currentCluster.push(item);
-      clusterEnd = Math.max(clusterEnd, item.endM);
-    } else {
-      clusters.push(currentCluster);
-      currentCluster = [item];
-      clusterEnd = item.endM;
-    }
+    const topPercent = ((clampedStart - minBoundary) / totalSpan) * 100;
+    const heightPercent = Math.max(3.2, ((clampedEnd - clampedStart) / totalSpan) * 100);
+
+    const leftPercent = (item.startDayIdx / 7) * 100;
+    const widthPercent = (item.spanDays / 7) * 100;
+
+    return {
+      group: item.group,
+      topPercent,
+      heightPercent,
+      leftPercent,
+      widthPercent,
+      spanDays: item.spanDays,
+    };
   });
-  if (currentCluster.length > 0) {
-    clusters.push(currentCluster);
-  }
-
-  const result = [];
-
-  clusters.forEach((cluster) => {
-    const colEnds = [];
-
-    cluster.forEach((item) => {
-      let colIdx = -1;
-      for (let i = 0; i < colEnds.length; i++) {
-        if (colEnds[i] <= item.startM) {
-          colIdx = i;
-          colEnds[i] = item.endM;
-          break;
-        }
-      }
-      if (colIdx === -1) {
-        colIdx = colEnds.length;
-        colEnds.push(item.endM);
-      }
-      item.colIdx = colIdx;
-    });
-
-    const totalCols = Math.max(1, colEnds.length);
-
-    cluster.forEach((item) => {
-      const clampedStart = Math.max(minBoundary, item.startM);
-      const clampedEnd = Math.min(maxBoundary, item.endM);
-
-      const topPercent = ((clampedStart - minBoundary) / totalSpan) * 100;
-      const heightPercent = Math.max(3.2, ((clampedEnd - clampedStart) / totalSpan) * 100);
-
-      const widthPercent = 100 / totalCols;
-      const leftPercent = item.colIdx * widthPercent;
-
-      result.push({
-        event: item.event,
-        topPercent,
-        heightPercent,
-        left: `${leftPercent}%`,
-        width: `calc(${widthPercent}% - 3px)`,
-      });
-    });
-  });
-
-  return result;
 };
 
 export const CanvasWallpaperContent = ({
@@ -135,6 +92,7 @@ export const CanvasWallpaperContent = ({
     wallpaperSubtitle,
     quoteText,
     scheduleViewType = 'timeline',
+    scheduleEventOpacity = 100,
     todoColumns = 2,
     completedStyle = 'strike',
     showCategoryHeader = true,
@@ -279,6 +237,14 @@ export const CanvasWallpaperContent = ({
 
   const timeColWidth = Math.round(42 * baseScale);
 
+  // Group multi-day connected events
+  const connectedGroups = groupConnectedEvents(scheduleData.items || []);
+  const layoutTimelineItems = layoutConnectedTimelineEvents(
+    connectedGroups,
+    effectiveStartHour,
+    effectiveEndHour
+  );
+
   return (
     <div
       className={`relative w-full h-full overflow-hidden select-none box-border ${getFontFamilyClass()}`}
@@ -343,7 +309,7 @@ export const CanvasWallpaperContent = ({
           style={glassStyle}
         >
           {mode === 'weekly' ? (
-            /* ================= 1주 스케줄 렌더링 (시간대 및 순서 완벽 반영) ================= */
+            /* ================= 1주 스케줄 렌더링 (좌우 연결 & 시간대/순서 정렬) ================= */
             <div className="flex-1 min-h-0 flex flex-col p-4 overflow-hidden">
               {/* Day Headers (with optional left time axis spacer) */}
               <div
@@ -426,14 +392,16 @@ export const CanvasWallpaperContent = ({
                             return (
                               <div
                                 key={event.id}
-                                className={`rounded-md p-2 transition-all relative overflow-hidden flex-shrink-0 border flex flex-col justify-between ${
-                                  isCardDark
-                                    ? 'bg-white/[0.055] border-white/[0.07]'
-                                    : 'bg-white/80 border-black/[0.06] shadow-sm'
-                                }`}
+                                className="rounded-md p-2 transition-all relative overflow-hidden flex-shrink-0 border flex flex-col justify-between shadow-sm"
                                 style={{
                                   borderLeft: `2.5px solid ${tag.dot}`,
                                   minHeight: `${Math.round(Math.max(46, 38 + (durHours - 1) * 24) * baseScale)}px`,
+                                  backgroundColor: isCardDark
+                                    ? hexToRgba('#242633', scheduleEventOpacity)
+                                    : hexToRgba('#ffffff', scheduleEventOpacity),
+                                  borderColor: isCardDark
+                                    ? hexToRgba('#353849', Math.max(15, scheduleEventOpacity))
+                                    : hexToRgba('#e0e3eb', Math.max(15, scheduleEventOpacity)),
                                 }}
                               >
                                 <div
@@ -471,11 +439,11 @@ export const CanvasWallpaperContent = ({
                   })}
                 </div>
               ) : (
-                /* Timeline Grid View: Strict time slots and chronological alignment */
+                /* Timeline Grid View: With Multi-Day Connected Horizontal Events */
                 <div
                   className="flex-1 min-h-0 grid pt-2 relative overflow-hidden"
                   style={{
-                    gridTemplateColumns: `${timeColWidth}px repeat(7, minmax(0, 1fr))`,
+                    gridTemplateColumns: `${timeColWidth}px 1fr`,
                     gap: `${Math.round(8 * baseScale)}px`,
                   }}
                 >
@@ -498,97 +466,102 @@ export const CanvasWallpaperContent = ({
                     ))}
                   </div>
 
-                  {/* 7 Days Columns with Continuous Time Canvas */}
-                  {DAYS_OF_WEEK.map((day) => {
-                    const dayRawEvents = (scheduleData.items || []).filter(
-                      (item) => item.day === day.key
-                    );
-                    const layoutItems = layoutTimelineDayEvents(
-                      dayRawEvents,
-                      effectiveStartHour,
-                      effectiveEndHour
-                    );
-
-                    return (
-                      <div
-                        key={day.key}
-                        className={`relative h-full rounded-lg border overflow-hidden ${
-                          isCardDark
-                            ? 'bg-white/[0.025] border-white/[0.05]'
-                            : 'bg-black/[0.02] border-black/[0.05]'
-                        }`}
-                      >
-                        {/* Background Hour Divider Lines */}
-                        {timetableHours.map((hour) => (
-                          <div
-                            key={hour}
-                            style={{ height: `${100 / timetableHours.length}%` }}
-                            className={`border-b ${
-                              isCardDark ? 'border-white/[0.035]' : 'border-black/[0.035]'
-                            }`}
-                          />
-                        ))}
-
-                        {/* Time-Slotted and Chronologically Positioned Event Cards */}
-                        {layoutItems.map((item) => {
-                          const event = item.event;
-                          const tag = getTagData(event.tag);
-
-                          return (
+                  {/* 7 Days Canvas with Background Guidelines & Connected Horizontal Events */}
+                  <div className="relative flex-1 h-full overflow-hidden">
+                    {/* Layer 1: Background 7 Day Columns with Hour Dividers */}
+                    <div className="grid grid-cols-7 h-full w-full absolute inset-0">
+                      {DAYS_OF_WEEK.map((day) => (
+                        <div
+                          key={day.key}
+                          className={`relative h-full border-r last:border-r-0 ${
+                            isCardDark ? 'border-white/[0.05]' : 'border-black/[0.05]'
+                          }`}
+                        >
+                          {timetableHours.map((hour) => (
                             <div
-                              key={event.id}
-                              style={{
-                                top: `${item.topPercent}%`,
-                                height: `${item.heightPercent}%`,
-                                left: item.left,
-                                width: item.width,
-                                borderLeft: `${Math.max(2.5, Math.round(3 * baseScale))}px solid ${tag.dot}`,
-                              }}
-                              className={`absolute rounded p-1.5 flex flex-col justify-between transition-all overflow-hidden border ${
-                                isCardDark
-                                  ? 'bg-[#1e232a]/90 hover:bg-[#252b34] border-white/[0.09] shadow-xs'
-                                  : 'bg-white/95 hover:bg-white border-black/[0.06] shadow-xs'
+                              key={hour}
+                              style={{ height: `${100 / timetableHours.length}%` }}
+                              className={`border-b ${
+                                isCardDark ? 'border-white/[0.035]' : 'border-black/[0.035]'
                               }`}
-                            >
-                              <div className="min-w-0">
-                                {/* Time slot */}
-                                <div
-                                  className={`font-mono leading-none tracking-tight ${
+                            />
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Layer 2: Connected Events (Can span horizontally across days!) */}
+                    <div className="absolute inset-0 z-10">
+                      {layoutTimelineItems.map((item) => {
+                        const group = item.group;
+                        const tag = getTagData(group.tag);
+
+                        return (
+                          <div
+                            key={group.id}
+                            style={{
+                              top: `${item.topPercent}%`,
+                              height: `${item.heightPercent}%`,
+                              left: `calc(${item.leftPercent}% + 2px)`,
+                              width: `calc(${item.widthPercent}% - 4px)`,
+                              borderLeft: `${Math.max(2.5, Math.round(3 * baseScale))}px solid ${tag.dot}`,
+                              backgroundColor: isCardDark
+                                ? hexToRgba('#242633', scheduleEventOpacity)
+                                : hexToRgba('#ffffff', scheduleEventOpacity),
+                              borderColor: isCardDark
+                                ? hexToRgba('#353849', Math.max(15, scheduleEventOpacity))
+                                : hexToRgba('#e0e3eb', Math.max(15, scheduleEventOpacity)),
+                            }}
+                            className="absolute rounded p-1.5 flex flex-col justify-between transition-all overflow-hidden border shadow-sm"
+                          >
+                            <div className="min-w-0">
+                              {/* Time slot & Span Badge */}
+                              <div className="flex items-center gap-1.5 leading-none">
+                                <span
+                                  className={`font-mono tracking-tight ${
                                     isCardDark ? 'text-[#9ca1b2]' : 'text-[#5f6575]'
                                   }`}
                                   style={{ fontSize: `${Math.max(8, Math.round(9 * baseScale))}px` }}
                                 >
-                                  {event.start}~{event.end}
-                                </div>
-
-                                {/* Title */}
-                                <div
-                                  className={`font-medium leading-tight truncate mt-0.5 ${
-                                    isCardDark ? 'text-[#edf0f7]' : 'text-[#282b33]'
-                                  }`}
-                                  style={{ fontSize: `${Math.max(9.5, Math.round(11 * baseScale))}px` }}
-                                >
-                                  {event.title}
-                                </div>
+                                  {group.start}~{group.end}
+                                </span>
+                                {item.spanDays > 1 && (
+                                  <span
+                                    className="px-1 py-0.2 rounded bg-[#5ea881]/20 text-[#71cf9d] font-sans font-semibold tracking-normal"
+                                    style={{ fontSize: `${Math.max(7.5, Math.round(8 * baseScale))}px` }}
+                                  >
+                                    {DAYS_OF_WEEK[group.startDayIdx].short}~{DAYS_OF_WEEK[group.endDayIdx].short} ({item.spanDays}일)
+                                  </span>
+                                )}
                               </div>
 
-                              {/* Note if enough height */}
-                              {event.note && item.heightPercent >= 9 && (
-                                <div
-                                  className={`truncate opacity-80 leading-none mt-auto pt-0.5 ${
-                                    isCardDark ? 'text-[#888d9e]' : 'text-[#6e7484]'
-                                  }`}
-                                  style={{ fontSize: `${Math.max(7.5, Math.round(8.5 * baseScale))}px` }}
-                                >
-                                  {event.note}
-                                </div>
-                              )}
+                              {/* Title */}
+                              <div
+                                className={`font-medium leading-tight truncate mt-0.5 ${
+                                  isCardDark ? 'text-[#edf0f7]' : 'text-[#282b33]'
+                                }`}
+                                style={{ fontSize: `${Math.max(9.5, Math.round(11 * baseScale))}px` }}
+                              >
+                                {group.title}
+                              </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
+
+                            {/* Note if enough height */}
+                            {group.note && item.heightPercent >= 8 && (
+                              <div
+                                className={`truncate opacity-80 leading-none mt-auto pt-0.5 ${
+                                  isCardDark ? 'text-[#888d9e]' : 'text-[#6e7484]'
+                                }`}
+                                style={{ fontSize: `${Math.max(7.5, Math.round(8.5 * baseScale))}px` }}
+                              >
+                                {group.note}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

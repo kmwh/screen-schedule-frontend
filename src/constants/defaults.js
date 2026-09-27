@@ -241,6 +241,7 @@ export const DEFAULT_STYLE_SETTINGS = {
   wallpaperSubtitle: 'Stay focused, stay consistent',
   // Mode-specific options
   scheduleViewType: 'timeline',
+  scheduleEventOpacity: 100,
   todoColumns: 2,
   completedStyle: 'strike',
   showCategoryHeader: true,

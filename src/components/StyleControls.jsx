@@ -407,6 +407,45 @@ export const StyleControls = ({
                 </button>
               ))}
             </div>
+
+            {mode === 'weekly' && (
+              <div className="pt-2 mt-2 border-t border-[#282a35]/50 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[#6e7281]">일정 블록 불투명도</span>
+                  <span className="font-mono text-[#dadde6] text-[10px]">
+                    {styleSettings.scheduleEventOpacity ?? 100}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="10"
+                  max="100"
+                  step="5"
+                  value={styleSettings.scheduleEventOpacity ?? 100}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    update({ scheduleEventOpacity: val });
+                  }}
+                  className="w-full accent-[#5ea881] bg-[#282a35] rounded-lg cursor-pointer h-1"
+                />
+                <div className="grid grid-cols-4 gap-1 text-[10px]">
+                  {[40, 60, 80, 100].map((op) => (
+                    <button
+                      key={op}
+                      type="button"
+                      onClick={() => update({ scheduleEventOpacity: op })}
+                      className={`py-0.5 rounded border text-center transition-colors ${
+                        (styleSettings.scheduleEventOpacity ?? 100) === op
+                          ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7]'
+                          : 'bg-[#1b1c22] border-[#292b36] text-[#6e7281] hover:text-[#dadde6]'
+                      }`}
+                    >
+                      {op}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -805,6 +844,47 @@ export const StyleControls = ({
                   <div className="text-[9px] text-[#6e7281] mt-0.5">컴팩트 시간순 정렬</div>
                 </button>
               </div>
+            </div>
+
+            {/* 일정 블록 불투명도 조절 */}
+            <div className="space-y-1.5 pt-2 border-t border-[#282a35]/60">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#6e7281]">일정 블록 불투명도</span>
+                <span className="font-mono text-[#dadde6] text-[10px]">
+                  {styleSettings.scheduleEventOpacity ?? 100}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="10"
+                max="100"
+                step="5"
+                value={styleSettings.scheduleEventOpacity ?? 100}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  update({ scheduleEventOpacity: val });
+                }}
+                className="w-full accent-[#5ea881] bg-[#282a35] rounded-lg cursor-pointer h-1"
+              />
+              <div className="grid grid-cols-4 gap-1 text-[10px]">
+                {[40, 60, 80, 100].map((op) => (
+                  <button
+                    key={op}
+                    type="button"
+                    onClick={() => update({ scheduleEventOpacity: op })}
+                    className={`py-0.5 rounded border text-center transition-colors ${
+                      (styleSettings.scheduleEventOpacity ?? 100) === op
+                        ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7]'
+                        : 'bg-[#1b1c22] border-[#292b36] text-[#6e7281] hover:text-[#dadde6]'
+                    }`}
+                  >
+                    {op}%
+                  </button>
+                ))}
+              </div>
+              <p className="text-[9.5px] text-[#6e7281] leading-tight pt-0.5">
+                100%는 뒤의 격자를 완전히 가리며, 낮추면 반투명해집니다.
+              </p>
             </div>
           </div>
         )}
