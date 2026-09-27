@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { DAYS_OF_WEEK, COLOR_TAGS } from '../constants/defaults';
-import { X, Trash2, Check, Calendar } from 'lucide-react';
+import { parseTimeToMinutes } from '../utils/scheduleLayout';
+import { X, Trash2, Check, Calendar, AlertCircle } from 'lucide-react';
 
 export const ScheduleModal = ({
   isOpen,
@@ -12,6 +13,7 @@ export const ScheduleModal = ({
   defaultHour = 9,
   defaultStart,
   defaultEnd,
+  existingItems = [],
 }) => {
   const [selectedDays, setSelectedDays] = useState([defaultDay]);
   const [title, setTitle] = useState('');
@@ -19,10 +21,16 @@ export const ScheduleModal = ({
   const [end, setEnd] = useState('11:30');
   const [tag, setTag] = useState('blue');
   const [note, setNote] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
+    setErrorMessage('');
     if (initialData) {
-      setSelectedDays([initialData.day || defaultDay]);
+      const days =
+        Array.isArray(initialData.days) && initialData.days.length > 0
+          ? initialData.days
+          : [initialData.day || defaultDay];
+      setSelectedDays(days);
       setTitle(initialData.title || '');
       setStart(initialData.start || '10:00');
       setEnd(initialData.end || '11:30');
@@ -43,6 +51,7 @@ export const ScheduleModal = ({
   if (!isOpen) return null;
 
   const handleToggleDay = (dayKey) => {
+    if (errorMessage) setErrorMessage('');
     if (selectedDays.includes(dayKey)) {
       if (selectedDays.length > 1) {
         setSelectedDays(selectedDays.filter((k) => k !== dayKey));
@@ -53,53 +62,83 @@ export const ScheduleModal = ({
   };
 
   const handleSelectWeekdays = () => {
+    if (errorMessage) setErrorMessage('');
     setSelectedDays(['mon', 'tue', 'wed', 'thu', 'fri']);
   };
 
   const handleSelectWeekend = () => {
+    if (errorMessage) setErrorMessage('');
     setSelectedDays(['sat', 'sun']);
   };
 
   const handleSelectEveryday = () => {
+    if (errorMessage) setErrorMessage('');
     setSelectedDays(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!title.trim() || selectedDays.length === 0) return;
+    setErrorMessage('');
+
+    if (!title.trim()) {
+      setErrorMessage('일정 제목을 입력해주세요.');
+      return;
+    }
+    if (selectedDays.length === 0) {
+      setErrorMessage('최소 1개 이상의 요일을 선택해주세요.');
+      return;
+    }
+
+    const startM = parseTimeToMinutes(start);
+    const endM = parseTimeToMinutes(end);
+    if (endM <= startM) {
+      setErrorMessage('종료 시간은 시작 시간보다 늦어야 합니다.');
+      return;
+    }
+
+    // Overlap collision check across all selected days
+    const ignoredIds = initialData
+      ? initialData.itemIds || [initialData.id]
+      : [];
+
+    for (const dKey of selectedDays) {
+      const dayConflicting = existingItems.find((other) => {
+        if (ignoredIds.includes(other.id)) return false;
+        const otherDays =
+          Array.isArray(other.days) && other.days.length > 0
+            ? other.days
+            : [other.day];
+        if (!otherDays.includes(dKey)) return false;
+
+        const oStart = parseTimeToMinutes(other.start);
+        const oEnd = parseTimeToMinutes(other.end);
+        return startM < oEnd && endM > oStart;
+      });
+
+      if (dayConflicting) {
+        const dObj = DAYS_OF_WEEK.find((d) => d.key === dKey);
+        const dayLabel = dObj ? dObj.label : dKey;
+        setErrorMessage(
+          `${dayLabel}에 이미 시간이 겹치는 일정이 있습니다: "${dayConflicting.title}" (${dayConflicting.start} ~ ${dayConflicting.end})`
+        );
+        return;
+      }
+    }
 
     if (initialData) {
-      if (selectedDays.length === 1) {
-        onSave({
-          id: initialData.id,
-          day: selectedDays[0],
-          title: title.trim(),
-          start,
-          end,
-          tag,
-          note: note.trim(),
-        });
-      } else {
-        const updatedOriginal = {
-          id: initialData.id,
-          day: selectedDays[0],
-          title: title.trim(),
-          start,
-          end,
-          tag,
-          note: note.trim(),
-        };
-        const extraItems = selectedDays.slice(1).map((dKey, idx) => ({
-          id: `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
-          day: dKey,
-          title: title.trim(),
-          start,
-          end,
-          tag,
-          note: note.trim(),
-        }));
-        onSave([updatedOriginal, ...extraItems]);
-      }
+      const originalIds = initialData.itemIds || [initialData.id];
+      const items = selectedDays.map((dKey, idx) => ({
+        id:
+          originalIds[idx] ||
+          `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+        day: dKey,
+        title: title.trim(),
+        start,
+        end,
+        tag,
+        note: note.trim(),
+      }));
+      onSave(items, originalIds);
     } else {
       const items = selectedDays.map((dKey, idx) => ({
         id: `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
@@ -236,7 +275,10 @@ export const ScheduleModal = ({
               </label>
               <select
                 value={start}
-                onChange={(e) => setStart(e.target.value)}
+                onChange={(e) => {
+                  if (errorMessage) setErrorMessage('');
+                  setStart(e.target.value);
+                }}
                 className="w-full px-2.5 py-1.5 rounded-md bg-[#14151a] border border-[#282b37] text-[#dadde6] focus:outline-none"
               >
                 {timeOptions.map((t) => (
@@ -252,7 +294,10 @@ export const ScheduleModal = ({
               </label>
               <select
                 value={end}
-                onChange={(e) => setEnd(e.target.value)}
+                onChange={(e) => {
+                  if (errorMessage) setErrorMessage('');
+                  setEnd(e.target.value);
+                }}
                 className="w-full px-2.5 py-1.5 rounded-md bg-[#14151a] border border-[#282b37] text-[#dadde6] focus:outline-none"
               >
                 {timeOptions.map((t) => (
@@ -300,6 +345,14 @@ export const ScheduleModal = ({
               className="w-full px-3 py-1.5 rounded-md bg-[#14151a] border border-[#282b37] text-[#dadde6] placeholder-[#626678] focus:outline-none focus:border-[#4c5067]"
             />
           </div>
+
+          {/* Error Message if collision or invalid */}
+          {errorMessage && (
+            <div className="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/40 flex items-start gap-2 text-rose-300 text-[11px] leading-relaxed">
+              <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
+              <div className="flex-1 font-medium">{errorMessage}</div>
+            </div>
+          )}
 
           {/* Actions */}
           <div className="pt-2 flex items-center justify-between border-t border-[#2c2f3d]">

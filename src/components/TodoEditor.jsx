@@ -9,12 +9,20 @@ import {
   Sparkles,
   FolderPlus,
   CheckCircle2,
+  CloudUpload,
+  CloudDownload,
+  Lock,
+  Loader2,
 } from 'lucide-react';
+import { useGoogleAuth } from '../context/GoogleAuthContext';
 
 export const TodoEditor = ({
   todoData,
   setTodoData,
+  onSaveTodo,
+  onLoadTodo,
 }) => {
+  const { isLoggedIn, openAuthModal, isSyncing } = useGoogleAuth();
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [newSectionColor, setNewSectionColor] = useState('blue');
   const [isAddingSection, setIsAddingSection] = useState(false);
@@ -171,6 +179,64 @@ export const TodoEditor = ({
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>완료 항목 정리</span>
+          </button>
+
+          <span className="text-[#3b3e4c] mx-0.5">|</span>
+
+          {/* 할 일 자동 동기화 상태 및 즉시 저장 */}
+          {!isLoggedIn ? (
+            <button
+              onClick={() => openAuthModal('save_todo')}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1f212c] hover:bg-[#282a38] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-all border border-[#34384c] shadow-xs group"
+              title="구글 로그인 시 할 일 변경 사항이 드라이브에 자동 저장됩니다."
+            >
+              <Lock className="w-3.5 h-3.5 text-amber-400/80 group-hover:text-amber-300" />
+              <span>자동 동기화 (로그인 필요)</span>
+            </button>
+          ) : (
+            <button
+              onClick={onSaveTodo}
+              disabled={isSyncing}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all border shadow-xs ${
+                isSyncing
+                  ? 'bg-[#1b2535] text-[#93c5fd] border-[#2563eb]/40 cursor-wait'
+                  : 'bg-[#16291e] hover:bg-[#1f3829] text-[#71cf9d] border-[#276743] cursor-pointer'
+              }`}
+              title="할 일 변경 시 드라이브에 자동 동기화됩니다. 클릭 시 지금 즉시 저장합니다."
+            >
+              {isSyncing ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#93c5fd]" />
+                  <span>자동 동기화 중...</span>
+                </>
+              ) : (
+                <>
+                  <CloudUpload className="w-3.5 h-3.5 text-[#5ea881]" />
+                  <span>자동 동기화 활성</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {/* 구글 드라이브에서 불러오기 */}
+          <button
+            onClick={() => {
+              if (!isLoggedIn) {
+                openAuthModal('load');
+              } else if (onLoadTodo) {
+                onLoadTodo();
+              }
+            }}
+            disabled={isSyncing}
+            className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1c1d24] text-xs transition-colors border border-[#292b36]"
+            title={isLoggedIn ? '구글 드라이브에서 할 일 불러오기' : '구글 로그인 후 불러오기'}
+          >
+            {isLoggedIn ? (
+              <CloudDownload className="w-3.5 h-3.5 text-[#73a2e6]" />
+            ) : (
+              <Lock className="w-3 h-3 text-[#6e7281]" />
+            )}
+            <span>불러오기</span>
           </button>
         </div>
 

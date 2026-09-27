@@ -119,6 +119,7 @@ export function groupConnectedEvents(items) {
 
 /**
  * Calculates timetable layout positions for connected spanning events
+ * Automatically separates overlapping events on the same day into parallel sub-columns
  */
 export function layoutConnectedEvents(
   groups,
@@ -132,7 +133,7 @@ export function layoutConnectedEvents(
   const minBoundary = startHour * 60;
   const maxBoundary = endHour * 60;
 
-  return groups
+  const parsed = groups
     .map((group) => {
       const isLive = liveResizing && liveResizing.id === group.id;
 
@@ -153,17 +154,6 @@ export function layoutConnectedEvents(
 
       const spanDays = endDayIdx - startDayIdx + 1;
 
-      // Vertical positions
-      const clampedStart = Math.max(minBoundary, startM);
-      const clampedEnd = Math.min(maxBoundary, endM);
-
-      const top = ((clampedStart - minBoundary) / 60) * hourHeight;
-      const height = Math.max(26, ((clampedEnd - clampedStart) / 60) * hourHeight - 3);
-
-      // Horizontal positions across 7 columns (each column = 100/7 %)
-      const leftPercent = (startDayIdx / 7) * 100;
-      const widthPercent = (spanDays / 7) * 100;
-
       return {
         group,
         isLive,
@@ -172,11 +162,113 @@ export function layoutConnectedEvents(
         startDayIdx,
         endDayIdx,
         spanDays,
-        top,
-        height,
-        leftPercent,
-        widthPercent,
       };
     })
     .filter((item) => item.endM > minBoundary && item.startM < maxBoundary);
+
+  if (parsed.length === 0) return [];
+
+  // Group overlaps by day to assign sub-columns
+  const dayOverlaps = Array.from({ length: 7 }, () => []);
+  parsed.forEach((item, itemIdx) => {
+    for (let d = item.startDayIdx; d <= item.endDayIdx; d++) {
+      if (d >= 0 && d < 7) {
+        dayOverlaps[d].push({ itemIdx, startM: item.startM, endM: item.endM });
+      }
+    }
+  });
+
+  const itemSubCols = parsed.map(() => ({ subCol: 0, totalSubCols: 1 }));
+
+  dayOverlaps.forEach((dayItems) => {
+    if (dayItems.length <= 1) return;
+
+    dayItems.sort((a, b) => a.startM - b.startM || b.endM - a.endM);
+
+    const clusters = [];
+    let currentCluster = [];
+    let clusterEnd = -1;
+
+    dayItems.forEach((dItem) => {
+      if (currentCluster.length === 0) {
+        currentCluster = [dItem];
+        clusterEnd = dItem.endM;
+      } else if (dItem.startM < clusterEnd) {
+        currentCluster.push(dItem);
+        clusterEnd = Math.max(clusterEnd, dItem.endM);
+      } else {
+        clusters.push(currentCluster);
+        currentCluster = [dItem];
+        clusterEnd = dItem.endM;
+      }
+    });
+    if (currentCluster.length > 0) {
+      clusters.push(currentCluster);
+    }
+
+    clusters.forEach((cluster) => {
+      if (cluster.length <= 1) return;
+      const colEnds = [];
+      cluster.forEach((dItem) => {
+        let placedCol = -1;
+        for (let c = 0; c < colEnds.length; c++) {
+          if (colEnds[c] <= dItem.startM) {
+            placedCol = c;
+            colEnds[c] = dItem.endM;
+            break;
+          }
+        }
+        if (placedCol === -1) {
+          placedCol = colEnds.length;
+          colEnds.push(dItem.endM);
+        }
+        const total = colEnds.length;
+        cluster.forEach((ci) => {
+          if (total > itemSubCols[ci.itemIdx].totalSubCols) {
+            itemSubCols[ci.itemIdx].totalSubCols = total;
+          }
+        });
+        if (placedCol > itemSubCols[dItem.itemIdx].subCol) {
+          itemSubCols[dItem.itemIdx].subCol = placedCol;
+        }
+      });
+    });
+  });
+
+  return parsed.map((item, idx) => {
+    const clampedStart = Math.max(minBoundary, item.startM);
+    const clampedEnd = Math.min(maxBoundary, item.endM);
+
+    const top = ((clampedStart - minBoundary) / 60) * hourHeight;
+    const height = Math.max(26, ((clampedEnd - clampedStart) / 60) * hourHeight - 3);
+
+    const { subCol, totalSubCols } = itemSubCols[idx];
+
+    let leftPercent;
+    let widthPercent;
+
+    if (item.spanDays === 1) {
+      const colWidth = 100 / 7;
+      const subWidth = colWidth / totalSubCols;
+      leftPercent = item.startDayIdx * colWidth + subCol * subWidth;
+      widthPercent = subWidth;
+    } else {
+      leftPercent = (item.startDayIdx / 7) * 100;
+      widthPercent = (item.spanDays / 7) * 100;
+    }
+
+    return {
+      group: item.group,
+      isLive: item.isLive,
+      startM: item.startM,
+      endM: item.endM,
+      startDayIdx: item.startDayIdx,
+      endDayIdx: item.endDayIdx,
+      spanDays: item.spanDays,
+      top,
+      height,
+      leftPercent,
+      widthPercent,
+    };
+  });
 }

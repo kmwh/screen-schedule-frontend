@@ -9,14 +9,30 @@ import {
   groupConnectedEvents,
   layoutConnectedEvents,
 } from '../utils/scheduleLayout';
-import { Plus, Trash2, Clock, Sparkles, X, MoveHorizontal, MoveVertical } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  Clock,
+  Sparkles,
+  X,
+  MoveHorizontal,
+  MoveVertical,
+  CloudUpload,
+  CloudDownload,
+  Lock,
+  Loader2,
+} from 'lucide-react';
+import { useGoogleAuth } from '../context/GoogleAuthContext';
 
 const HOUR_HEIGHT = 58; // pixels per hour row in the timetable
 
 export const ScheduleEditor = ({
   scheduleData,
   setScheduleData,
+  onSaveSchedule,
+  onLoadSchedule,
 }) => {
+  const { isLoggedIn, openAuthModal, isSyncing } = useGoogleAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [modalDay, setModalDay] = useState('mon');
@@ -57,16 +73,16 @@ export const ScheduleEditor = ({
       }
 
       if (resizing.direction === 'bottom') {
-        const deltaMinutes = Math.round((deltaY / HOUR_HEIGHT) * 60 / 15) * 15;
+        const deltaMinutes = Math.round(((deltaY / HOUR_HEIGHT) * 60) / 15) * 15;
         const newEndM = Math.min(
-          24 * 60,
+          resizing.maxAllowedEndM ?? 24 * 60,
           Math.max(resizing.initialStartM + 15, resizing.initialEndM + deltaMinutes)
         );
         setResizing((prev) => (prev ? { ...prev, currentEndM: newEndM } : null));
       } else if (resizing.direction === 'top') {
-        const deltaMinutes = Math.round((deltaY / HOUR_HEIGHT) * 60 / 15) * 15;
+        const deltaMinutes = Math.round(((deltaY / HOUR_HEIGHT) * 60) / 15) * 15;
         const newStartM = Math.max(
-          0,
+          resizing.minAllowedStartM ?? 0,
           Math.min(resizing.initialEndM - 15, resizing.initialStartM + deltaMinutes)
         );
         setResizing((prev) => (prev ? { ...prev, currentStartM: newStartM } : null));
@@ -74,15 +90,55 @@ export const ScheduleEditor = ({
         if (resizing.gridRect) {
           const colWidth = resizing.gridRect.width / 7;
           const mouseColIdx = Math.floor((e.clientX - resizing.gridRect.left) / colWidth);
-          const newEndDay = Math.min(6, Math.max(resizing.initialStartDayIdx, mouseColIdx));
-          setResizing((prev) => (prev ? { ...prev, currentEndDayIdx: newEndDay } : null));
+          const targetDay = Math.min(6, Math.max(resizing.initialStartDayIdx, mouseColIdx));
+
+          let canExpand = true;
+          const otherItems = (scheduleData.items || []).filter(
+            (item) => !(resizing.group.itemIds || [resizing.group.id]).includes(item.id)
+          );
+          for (let d = resizing.initialStartDayIdx; d <= targetDay; d++) {
+            const dKey = INDEX_TO_DAY[d];
+            const collision = otherItems.some((other) => {
+              if (other.day !== dKey) return false;
+              const oStart = parseTimeToMinutes(other.start);
+              const oEnd = parseTimeToMinutes(other.end);
+              return resizing.currentStartM < oEnd && resizing.currentEndM > oStart;
+            });
+            if (collision) {
+              canExpand = false;
+              break;
+            }
+          }
+          if (canExpand) {
+            setResizing((prev) => (prev ? { ...prev, currentEndDayIdx: targetDay } : null));
+          }
         }
       } else if (resizing.direction === 'left') {
         if (resizing.gridRect) {
           const colWidth = resizing.gridRect.width / 7;
           const mouseColIdx = Math.floor((e.clientX - resizing.gridRect.left) / colWidth);
-          const newStartDay = Math.max(0, Math.min(resizing.initialEndDayIdx, mouseColIdx));
-          setResizing((prev) => (prev ? { ...prev, currentStartDayIdx: newStartDay } : null));
+          const targetDay = Math.max(0, Math.min(resizing.initialEndDayIdx, mouseColIdx));
+
+          let canExpand = true;
+          const otherItems = (scheduleData.items || []).filter(
+            (item) => !(resizing.group.itemIds || [resizing.group.id]).includes(item.id)
+          );
+          for (let d = targetDay; d <= resizing.initialEndDayIdx; d++) {
+            const dKey = INDEX_TO_DAY[d];
+            const collision = otherItems.some((other) => {
+              if (other.day !== dKey) return false;
+              const oStart = parseTimeToMinutes(other.start);
+              const oEnd = parseTimeToMinutes(other.end);
+              return resizing.currentStartM < oEnd && resizing.currentEndM > oStart;
+            });
+            if (collision) {
+              canExpand = false;
+              break;
+            }
+          }
+          if (canExpand) {
+            setResizing((prev) => (prev ? { ...prev, currentStartDayIdx: targetDay } : null));
+          }
         }
       }
     };
@@ -109,13 +165,14 @@ export const ScheduleEditor = ({
         // Directly apply changes without any confirmation modal!
         setScheduleData((prev) => {
           const oldItems = prev.items || [];
+          const originalIds = resizing.group.itemIds || [resizing.group.id];
           const filtered = oldItems.filter(
-            (item) => !resizing.group.itemIds.includes(item.id)
+            (item) => !originalIds.includes(item.id)
           );
 
           const replacementItems = targetDays.map((dKey, idx) => ({
             id:
-              resizing.group.itemIds[idx] ||
+              originalIds[idx] ||
               `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
             day: dKey,
             title: resizing.group.title,
@@ -141,7 +198,7 @@ export const ScheduleEditor = ({
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [resizing, setScheduleData]);
+  }, [resizing, setScheduleData, scheduleData.items]);
 
   // Handle drag-to-create on empty column space
   useEffect(() => {
@@ -154,7 +211,8 @@ export const ScheduleEditor = ({
       const currentRelY = e.clientY - creatingDrag.columnRect.top;
       const currentMinRaw = startHour * 60 + (currentRelY / HOUR_HEIGHT) * 60;
       const snapped = Math.round(currentMinRaw / 15) * 15;
-      const newEndM = Math.min(24 * 60, Math.max(creatingDrag.startM + 15, snapped));
+      const maxLimit = creatingDrag.maxM || 24 * 60;
+      const newEndM = Math.min(maxLimit, Math.max(creatingDrag.startM + 15, snapped));
 
       setCreatingDrag((prev) =>
         prev ? { ...prev, currentM: newEndM, isDragging: isDrag } : null
@@ -168,7 +226,7 @@ export const ScheduleEditor = ({
         // Simple click without dragging
         const clickedHour = Math.floor(creatingDrag.startM / 60);
         const sTime = formatMinutesToTime(creatingDrag.startM);
-        const eTime = formatMinutesToTime(Math.min(24 * 60, creatingDrag.startM + 60));
+        const eTime = formatMinutesToTime(creatingDrag.currentM);
 
         setSelectedItem(null);
         setModalDay(creatingDrag.dayKey);
@@ -213,6 +271,31 @@ export const ScheduleEditor = ({
     const gridEl = gridContainerRef.current;
     const gridRect = gridEl ? gridEl.getBoundingClientRect() : null;
 
+    // Boundary constraints across all days this group occupies
+    const startDay = group.startDayIdx;
+    const endDay = group.endDayIdx;
+    const otherItems = (scheduleData.items || []).filter(
+      (item) => !(group.itemIds || [group.id]).includes(item.id)
+    );
+
+    let minAllowedStartM = 0;
+    let maxAllowedEndM = 24 * 60;
+
+    otherItems.forEach((other) => {
+      const otherDayIdx = DAY_INDEX[other.day];
+      if (otherDayIdx !== undefined && otherDayIdx >= startDay && otherDayIdx <= endDay) {
+        const oStart = parseTimeToMinutes(other.start, 0);
+        const oEnd = parseTimeToMinutes(other.end, 24 * 60);
+
+        if (oEnd <= startM && oEnd > minAllowedStartM) {
+          minAllowedStartM = oEnd;
+        }
+        if (oStart >= endM && oStart < maxAllowedEndM) {
+          maxAllowedEndM = oStart;
+        }
+      }
+    });
+
     setResizing({
       id: group.id,
       group,
@@ -227,6 +310,8 @@ export const ScheduleEditor = ({
       initialEndDayIdx: group.endDayIdx,
       currentStartDayIdx: group.startDayIdx,
       currentEndDayIdx: group.endDayIdx,
+      minAllowedStartM,
+      maxAllowedEndM,
       gridRect,
     });
   };
@@ -245,18 +330,44 @@ export const ScheduleEditor = ({
       )
     );
 
+    const dayIdx = DAY_INDEX[dayKey];
+
+    // If an existing event occupies this minute on this day, open that event directly!
+    const existingLayoutItem = layoutItems.find((item) => {
+      const inDay = dayIdx >= item.startDayIdx && dayIdx <= item.endDayIdx;
+      return inDay && clickMinutes >= item.startM && clickMinutes < item.endM;
+    });
+
+    if (existingLayoutItem) {
+      handleItemClick(e, existingLayoutItem.group);
+      return;
+    }
+
+    // Find the next event starting after clickMinutes on this day to prevent collision
+    let maxEndMinutes = 24 * 60;
+    layoutItems.forEach((item) => {
+      const inDay = dayIdx >= item.startDayIdx && dayIdx <= item.endDayIdx;
+      if (inDay && item.startM > clickMinutes && item.startM < maxEndMinutes) {
+        maxEndMinutes = item.startM;
+      }
+    });
+
+    const defaultEndM = Math.min(maxEndMinutes, Math.min(24 * 60, clickMinutes + 60));
+
     setCreatingDrag({
       dayKey,
+      dayIdx,
       startY: e.clientY,
       columnRect: rect,
       startM: clickMinutes,
-      currentM: Math.min(24 * 60, clickMinutes + 60),
+      currentM: defaultEndM,
+      maxM: maxEndMinutes,
       isDragging: false,
     });
   };
 
   const handleItemClick = (e, group) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
     // If just finished resizing or dragging, do not open modal!
     if (justFinishedDraggingRef.current || resizing) {
       justFinishedDraggingRef.current = false;
@@ -265,6 +376,7 @@ export const ScheduleEditor = ({
 
     setSelectedItem({
       id: group.id,
+      itemIds: group.itemIds || [group.id],
       title: group.title,
       start: group.start,
       end: group.end,
@@ -279,9 +391,14 @@ export const ScheduleEditor = ({
     setModalOpen(true);
   };
 
-  const handleSaveItem = (itemOrItems) => {
+  const handleSaveItem = (itemOrItems, originalIds = []) => {
     const list = Array.isArray(itemOrItems) ? itemOrItems : [itemOrItems];
     let newItems = [...(scheduleData.items || [])];
+
+    // If originalIds was provided (e.g. editing a connected group), remove all original items first
+    if (originalIds && originalIds.length > 0) {
+      newItems = newItems.filter((i) => !originalIds.includes(i.id));
+    }
 
     list.forEach((item) => {
       const existingIndex = newItems.findIndex((i) => i.id === item.id);
@@ -389,6 +506,64 @@ export const ScheduleEditor = ({
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>비우기</span>
+          </button>
+
+          <span className="text-[#3b3e4c] mx-0.5">|</span>
+
+          {/* 스케줄 자동 동기화 상태 및 즉시 저장 */}
+          {!isLoggedIn ? (
+            <button
+              onClick={() => openAuthModal('save_schedule')}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1f212c] hover:bg-[#282a38] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-all border border-[#34384c] shadow-xs group"
+              title="구글 로그인 시 스케줄 변경 사항이 드라이브에 자동 저장됩니다."
+            >
+              <Lock className="w-3.5 h-3.5 text-amber-400/80 group-hover:text-amber-300" />
+              <span>자동 동기화 (로그인 필요)</span>
+            </button>
+          ) : (
+            <button
+              onClick={onSaveSchedule}
+              disabled={isSyncing}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all border shadow-xs ${
+                isSyncing
+                  ? 'bg-[#1b2535] text-[#93c5fd] border-[#2563eb]/40 cursor-wait'
+                  : 'bg-[#16291e] hover:bg-[#1f3829] text-[#71cf9d] border-[#276743] cursor-pointer'
+              }`}
+              title="스케줄 변경 시 드라이브에 자동 동기화됩니다. 클릭 시 지금 즉시 저장합니다."
+            >
+              {isSyncing ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#93c5fd]" />
+                  <span>자동 동기화 중...</span>
+                </>
+              ) : (
+                <>
+                  <CloudUpload className="w-3.5 h-3.5 text-[#5ea881]" />
+                  <span>자동 동기화 활성</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {/* 구글 드라이브에서 불러오기 */}
+          <button
+            onClick={() => {
+              if (!isLoggedIn) {
+                openAuthModal('load');
+              } else if (onLoadSchedule) {
+                onLoadSchedule();
+              }
+            }}
+            disabled={isSyncing}
+            className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1c1d24] text-xs transition-colors border border-[#292b36]"
+            title={isLoggedIn ? '구글 드라이브에서 스케줄 불러오기' : '구글 로그인 후 불러오기'}
+          >
+            {isLoggedIn ? (
+              <CloudDownload className="w-3.5 h-3.5 text-[#73a2e6]" />
+            ) : (
+              <Lock className="w-3 h-3 text-[#6e7281]" />
+            )}
+            <span>불러오기</span>
           </button>
         </div>
 
@@ -556,6 +731,9 @@ export const ScheduleEditor = ({
                     <div
                       key={group.id}
                       onClick={(e) => handleItemClick(e, group)}
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                      }}
                       style={{
                         top: `${item.top}px`,
                         height: `${item.height}px`,
@@ -669,6 +847,7 @@ export const ScheduleEditor = ({
         defaultHour={modalHour}
         defaultStart={modalStart}
         defaultEnd={modalEnd}
+        existingItems={scheduleData.items || []}
       />
     </div>
   );

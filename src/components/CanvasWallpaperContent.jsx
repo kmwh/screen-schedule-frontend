@@ -44,15 +44,94 @@ const layoutConnectedTimelineEvents = (groups, startHour, endHour) => {
   // Sort strictly in chronological order by start time
   parsed.sort((a, b) => a.startM - b.startM || b.duration - a.duration);
 
-  return parsed.map((item) => {
+  // Group overlaps by day to assign sub-columns
+  const dayOverlaps = Array.from({ length: 7 }, () => []);
+  parsed.forEach((item, itemIdx) => {
+    for (let d = item.startDayIdx; d <= item.endDayIdx; d++) {
+      if (d >= 0 && d < 7) {
+        dayOverlaps[d].push({ itemIdx, startM: item.startM, endM: item.endM });
+      }
+    }
+  });
+
+  const itemSubCols = parsed.map(() => ({ subCol: 0, totalSubCols: 1 }));
+
+  dayOverlaps.forEach((dayItems) => {
+    if (dayItems.length <= 1) return;
+
+    dayItems.sort((a, b) => a.startM - b.startM || b.endM - a.endM);
+
+    const clusters = [];
+    let currentCluster = [];
+    let clusterEnd = -1;
+
+    dayItems.forEach((dItem) => {
+      if (currentCluster.length === 0) {
+        currentCluster = [dItem];
+        clusterEnd = dItem.endM;
+      } else if (dItem.startM < clusterEnd) {
+        currentCluster.push(dItem);
+        clusterEnd = Math.max(clusterEnd, dItem.endM);
+      } else {
+        clusters.push(currentCluster);
+        currentCluster = [dItem];
+        clusterEnd = dItem.endM;
+      }
+    });
+    if (currentCluster.length > 0) {
+      clusters.push(currentCluster);
+    }
+
+    clusters.forEach((cluster) => {
+      if (cluster.length <= 1) return;
+      const colEnds = [];
+      cluster.forEach((dItem) => {
+        let placedCol = -1;
+        for (let c = 0; c < colEnds.length; c++) {
+          if (colEnds[c] <= dItem.startM) {
+            placedCol = c;
+            colEnds[c] = dItem.endM;
+            break;
+          }
+        }
+        if (placedCol === -1) {
+          placedCol = colEnds.length;
+          colEnds.push(dItem.endM);
+        }
+        const total = colEnds.length;
+        cluster.forEach((ci) => {
+          if (total > itemSubCols[ci.itemIdx].totalSubCols) {
+            itemSubCols[ci.itemIdx].totalSubCols = total;
+          }
+        });
+        if (placedCol > itemSubCols[dItem.itemIdx].subCol) {
+          itemSubCols[dItem.itemIdx].subCol = placedCol;
+        }
+      });
+    });
+  });
+
+  return parsed.map((item, idx) => {
     const clampedStart = Math.max(minBoundary, item.startM);
     const clampedEnd = Math.min(maxBoundary, item.endM);
 
     const topPercent = ((clampedStart - minBoundary) / totalSpan) * 100;
     const heightPercent = Math.max(3.2, ((clampedEnd - clampedStart) / totalSpan) * 100);
 
-    const leftPercent = (item.startDayIdx / 7) * 100;
-    const widthPercent = (item.spanDays / 7) * 100;
+    const { subCol, totalSubCols } = itemSubCols[idx];
+
+    let leftPercent;
+    let widthPercent;
+
+    if (item.spanDays === 1) {
+      const colWidth = 100 / 7;
+      const subWidth = colWidth / totalSubCols;
+      leftPercent = item.startDayIdx * colWidth + subCol * subWidth;
+      widthPercent = subWidth;
+    } else {
+      leftPercent = (item.startDayIdx / 7) * 100;
+      widthPercent = (item.spanDays / 7) * 100;
+    }
 
     return {
       group: item.group,

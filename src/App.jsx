@@ -6,8 +6,9 @@ import { TodoEditor } from './components/TodoEditor';
 import { CanvasPreview } from './components/CanvasPreview';
 import { StyleControls } from './components/StyleControls';
 import { ExportCanvas } from './components/ExportCanvas';
-import { ResetModal } from './components/ResetModal';
+import { GoogleAuthModal } from './components/GoogleAuthModal';
 import { Toast } from './components/Toast';
+import { useGoogleAuth } from './context/GoogleAuthContext';
 import {
   DEFAULT_SCHEDULE_DATA,
   DEFAULT_TODO_DATA,
@@ -45,7 +46,6 @@ export function App() {
 
   // Export & UI states
   const [isExporting, setIsExporting] = useState(false);
-  const [resetModalOpen, setResetModalOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const exportRef = useRef(null);
 
@@ -106,16 +106,141 @@ export function App() {
     }
   };
 
-  // Handle All Data Reset
-  const handleConfirmReset = () => {
-    clearAllStorage();
-    setScheduleData(DEFAULT_SCHEDULE_DATA);
-    setTodoData(DEFAULT_TODO_DATA);
-    setStyleSettings(DEFAULT_STYLE_SETTINGS);
-    setToast({
-      message: '모든 데이터와 스타일 설정이 초기화되었습니다.',
-      type: 'info',
-    });
+  const { isLoggedIn, saveToDrive, loadFromDrive, token } = useGoogleAuth();
+
+  // Asynchronous Google Drive auto-sync
+  const isInitialMount = useRef(true);
+  const debounceTimerRef = useRef(null);
+  const latestDataRef = useRef({ scheduleData, todoData, styleSettings });
+  const hasAttemptedInitialDriveLoad = useRef(false);
+
+  useEffect(() => {
+    latestDataRef.current = { scheduleData, todoData, styleSettings };
+  }, [scheduleData, todoData, styleSettings]);
+
+  // When user is logged in, automatically load existing data from Google Drive once
+  useEffect(() => {
+    if (isLoggedIn && token && !hasAttemptedInitialDriveLoad.current) {
+      hasAttemptedInitialDriveLoad.current = true;
+      loadFromDrive()
+        .then((data) => {
+          if (data) {
+            if (data.scheduleData) setScheduleData(data.scheduleData);
+            if (data.todoData) setTodoData(data.todoData);
+            if (data.styleSettings) setStyleSettings(data.styleSettings);
+          }
+        })
+        .catch((err) => {
+          console.warn('Initial Drive auto-load notice:', err);
+        });
+    }
+    if (!isLoggedIn) {
+      hasAttemptedInitialDriveLoad.current = false;
+    }
+  }, [isLoggedIn, token, loadFromDrive]);
+
+  // Asynchronous background auto-sync to Google Drive whenever schedule, todo, or styles are modified
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+
+    if (!isLoggedIn || !token) return;
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    debounceTimerRef.current = setTimeout(async () => {
+      try {
+        await saveToDrive(latestDataRef.current);
+      } catch (err) {
+        if (!window.__isWindowUnloading) {
+          console.warn('Google Drive auto-save notice:', err);
+        }
+      }
+    }, 1200);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [scheduleData, todoData, styleSettings, isLoggedIn, token, saveToDrive]);
+
+  // Safe window close handling: flush pending save using emergency unload
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      window.__isWindowUnloading = true;
+      if (debounceTimerRef.current && isLoggedIn && token) {
+        clearTimeout(debounceTimerRef.current);
+        saveToDrive(latestDataRef.current, true).catch(() => {});
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handleBeforeUnload);
+    };
+  }, [isLoggedIn, token, saveToDrive]);
+
+  // Handle Manual Save to Google Drive
+  const handleSaveToDrive = async () => {
+    try {
+      await saveToDrive({
+        scheduleData,
+        todoData,
+        styleSettings,
+      });
+      setToast({
+        message: '구글 드라이브 deskcanvas 폴더에 성공적으로 동기화되었습니다!',
+        type: 'success',
+      });
+    } catch (err) {
+      if (err.message && err.message !== '구글 로그인이 필요합니다.') {
+        setToast({
+          message: `구글 드라이브 저장 실패: ${err.message}`,
+          type: 'error',
+        });
+      }
+    }
+  };
+
+  // Handle Load from Google Drive
+  const handleLoadFromDrive = async () => {
+    try {
+      const data = await loadFromDrive();
+      if (!data) {
+        setToast({
+          message: '구글 드라이브 deskcanvas 폴더에 저장된 데이터가 없습니다.',
+          type: 'info',
+        });
+        return;
+      }
+
+      if (data.scheduleData) setScheduleData(data.scheduleData);
+      if (data.todoData) setTodoData(data.todoData);
+      if (data.styleSettings) setStyleSettings(data.styleSettings);
+
+      const savedTime = data.savedAt
+        ? new Date(data.savedAt).toLocaleString('ko-KR')
+        : '';
+      setToast({
+        message: `구글 드라이브에서 데이터를 성공적으로 불러왔습니다! ${savedTime ? `(${savedTime})` : ''}`,
+        type: 'success',
+      });
+    } catch (err) {
+      if (err.message && err.message !== '구글 로그인이 필요합니다.') {
+        setToast({
+          message: `구글 드라이브 불러오기 실패: ${err.message}`,
+          type: 'error',
+        });
+      }
+    }
   };
 
   return (
@@ -124,7 +249,6 @@ export function App() {
       <Sidebar
         activeMode={activeMode}
         setActiveMode={setActiveMode}
-        onResetAll={() => setResetModalOpen(true)}
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
       />
@@ -150,11 +274,15 @@ export function App() {
               <ScheduleEditor
                 scheduleData={scheduleData}
                 setScheduleData={setScheduleData}
+                onSaveSchedule={handleSaveToDrive}
+                onLoadSchedule={handleLoadFromDrive}
               />
             ) : (
               <TodoEditor
                 todoData={todoData}
                 setTodoData={setTodoData}
+                onSaveTodo={handleSaveToDrive}
+                onLoadTodo={handleLoadFromDrive}
               />
             )
           ) : (
@@ -186,12 +314,8 @@ export function App() {
         styleSettings={styleSettings}
       />
 
-      {/* Confirmation Modal for Reset */}
-      <ResetModal
-        isOpen={resetModalOpen}
-        onClose={() => setResetModalOpen(false)}
-        onConfirm={handleConfirmReset}
-      />
+      {/* Google Authentication & Drive Connect Modal */}
+      <GoogleAuthModal />
 
       {/* Floating Toast Notification */}
       <Toast
