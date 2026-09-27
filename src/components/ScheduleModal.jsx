@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { DAYS_OF_WEEK, COLOR_TAGS } from '../constants/defaults';
-import { X, Trash2, Check, Clock, Calendar } from 'lucide-react';
+import { X, Trash2, Check, Calendar } from 'lucide-react';
 
 export const ScheduleModal = ({
   isOpen,
@@ -11,7 +11,7 @@ export const ScheduleModal = ({
   defaultDay = 'mon',
   defaultHour = 9,
 }) => {
-  const [day, setDay] = useState(defaultDay);
+  const [selectedDays, setSelectedDays] = useState([defaultDay]);
   const [title, setTitle] = useState('');
   const [start, setStart] = useState('10:00');
   const [end, setEnd] = useState('11:30');
@@ -20,16 +20,16 @@ export const ScheduleModal = ({
 
   useEffect(() => {
     if (initialData) {
-      setDay(initialData.day || defaultDay);
+      setSelectedDays([initialData.day || defaultDay]);
       setTitle(initialData.title || '');
       setStart(initialData.start || '10:00');
       setEnd(initialData.end || '11:30');
       setTag(initialData.tag || 'blue');
       setNote(initialData.note || '');
     } else {
-      setDay(defaultDay);
+      setSelectedDays([defaultDay]);
       const startFormatted = `${String(defaultHour).padStart(2, '0')}:00`;
-      const endFormatted = `${String(Math.min(defaultHour + 1, 23)).padStart(2, '0')}:00`;
+      const endFormatted = `${String(Math.min(defaultHour + 1, 24)).padStart(2, '0')}:00`;
       setStart(startFormatted);
       setEnd(endFormatted);
       setTitle('');
@@ -40,25 +40,81 @@ export const ScheduleModal = ({
 
   if (!isOpen) return null;
 
+  const handleToggleDay = (dayKey) => {
+    if (selectedDays.includes(dayKey)) {
+      if (selectedDays.length > 1) {
+        setSelectedDays(selectedDays.filter((k) => k !== dayKey));
+      }
+    } else {
+      setSelectedDays([...selectedDays, dayKey]);
+    }
+  };
+
+  const handleSelectWeekdays = () => {
+    setSelectedDays(['mon', 'tue', 'wed', 'thu', 'fri']);
+  };
+
+  const handleSelectWeekend = () => {
+    setSelectedDays(['sat', 'sun']);
+  };
+
+  const handleSelectEveryday = () => {
+    setSelectedDays(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || selectedDays.length === 0) return;
 
-    onSave({
-      id: initialData ? initialData.id : `sch-${Date.now()}`,
-      day,
-      title: title.trim(),
-      start,
-      end,
-      tag,
-      note: note.trim(),
-    });
+    if (initialData) {
+      if (selectedDays.length === 1) {
+        onSave({
+          id: initialData.id,
+          day: selectedDays[0],
+          title: title.trim(),
+          start,
+          end,
+          tag,
+          note: note.trim(),
+        });
+      } else {
+        const updatedOriginal = {
+          id: initialData.id,
+          day: selectedDays[0],
+          title: title.trim(),
+          start,
+          end,
+          tag,
+          note: note.trim(),
+        };
+        const extraItems = selectedDays.slice(1).map((dKey, idx) => ({
+          id: `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+          day: dKey,
+          title: title.trim(),
+          start,
+          end,
+          tag,
+          note: note.trim(),
+        }));
+        onSave([updatedOriginal, ...extraItems]);
+      }
+    } else {
+      const items = selectedDays.map((dKey, idx) => ({
+        id: `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+        day: dKey,
+        title: title.trim(),
+        start,
+        end,
+        tag,
+        note: note.trim(),
+      }));
+      onSave(items);
+    }
     onClose();
   };
 
-  // Time options (every 30 mins)
   const timeOptions = [];
-  for (let h = 6; h <= 23; h++) {
+  for (let h = 0; h <= 23; h++) {
     const hh = String(h).padStart(2, '0');
     timeOptions.push(`${hh}:00`);
     timeOptions.push(`${hh}:30`);
@@ -66,73 +122,120 @@ export const ScheduleModal = ({
   timeOptions.push('24:00');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-md bg-[#18181b] border border-[#27272a] rounded-2xl shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      <div className="relative w-full max-w-md bg-[#191b22] border border-[#2c2f3d] rounded-xl shadow-2xl overflow-hidden text-xs">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#27272a]">
-          <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-blue-400" />
-            {initialData ? '일정 수정' : '새 일정 등록'}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[#2c2f3d]">
+          <h3 className="font-semibold text-[#dadde6] flex items-center gap-2">
+            <Calendar className="w-3.5 h-3.5 text-[#8e92a2]" />
+            <span>{initialData ? '일정 수정' : '새 일정 등록'}</span>
           </h3>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+            className="p-1 rounded text-[#7d8191] hover:text-[#dadde6] transition-colors"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {/* Modal Body Form */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 space-y-3.5">
           {/* Title */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-              일정 제목 <span className="text-rose-400">*</span>
+            <label className="block text-[11px] font-medium text-[#8e92a2] mb-1">
+              일정 제목
             </label>
             <input
               type="text"
               required
               autoFocus
-              placeholder="예: 주간 스프린트 회의, 코어 개발..."
+              placeholder="예: 프로젝트 싱크 회의, 코어 개발..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full px-3 py-1.5 rounded-md bg-[#14151a] border border-[#282b37] text-[#dadde6] placeholder-[#626678] focus:outline-none focus:border-[#4c5067]"
             />
           </div>
 
-          {/* Day selection */}
+          {/* Multi-Day Selection */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-              요일 선택
-            </label>
-            <div className="grid grid-cols-7 gap-1">
-              {DAYS_OF_WEEK.map((d) => (
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] font-medium text-[#8e92a2] flex items-center gap-1">
+                <span>요일 선택</span>
+                {selectedDays.length > 1 && (
+                  <span className="text-[#5ea881] font-mono text-[10px]">
+                    ({selectedDays.length}개 선택됨)
+                  </span>
+                )}
+              </label>
+
+              {/* Quick Select Buttons */}
+              <div className="flex items-center gap-1 text-[10px]">
                 <button
                   type="button"
-                  key={d.key}
-                  onClick={() => setDay(d.key)}
-                  className={`py-2 text-xs font-medium rounded-lg border transition-all ${
-                    day === d.key
-                      ? 'bg-blue-600 border-blue-500 text-white font-bold shadow-sm'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:bg-zinc-800 hover:text-white'
-                  }`}
+                  onClick={handleSelectWeekdays}
+                  className="px-1.5 py-0.5 rounded bg-[#14151a] border border-[#282b37] text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#20222b] transition-colors"
+                  title="월~금 평일 일괄 선택"
                 >
-                  {d.short}
+                  평일
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={handleSelectWeekend}
+                  className="px-1.5 py-0.5 rounded bg-[#14151a] border border-[#282b37] text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#20222b] transition-colors"
+                  title="토~일 주말 일괄 선택"
+                >
+                  주말
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSelectEveryday}
+                  className="px-1.5 py-0.5 rounded bg-[#14151a] border border-[#282b37] text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#20222b] transition-colors"
+                  title="월~일 매일 일괄 선택"
+                >
+                  매일
+                </button>
+              </div>
             </div>
+
+            <div className="grid grid-cols-7 gap-1">
+              {DAYS_OF_WEEK.map((d) => {
+                const isSelected = selectedDays.includes(d.key);
+                return (
+                  <button
+                    type="button"
+                    key={d.key}
+                    onClick={() => handleToggleDay(d.key)}
+                    className={`py-1.5 rounded border text-center transition-all ${
+                      isSelected
+                        ? 'bg-[#233129] border-[#5ea881] text-[#71cf9d] font-semibold shadow-xs'
+                        : 'bg-[#14151a] border-[#282b37] text-[#8e92a2] hover:text-[#dadde6] hover:border-[#3a3e4e]'
+                    }`}
+                  >
+                    <div className="text-[9px] uppercase font-mono opacity-80 leading-none">
+                      {d.en}
+                    </div>
+                    <div className="text-xs mt-0.5">{d.short}</div>
+                  </button>
+                );
+              })}
+            </div>
+            {selectedDays.length > 1 && (
+              <p className="mt-1 text-[10px] text-[#7d8191]">
+                * 선택한 {selectedDays.length}개 요일에 동일한 시간({start} ~ {end})으로 일정이 등록됩니다.
+              </p>
+            )}
           </div>
 
           {/* Time range */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                시작 시간
+              <label className="block text-[11px] font-medium text-[#8e92a2] mb-1">
+                시작
               </label>
               <select
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-blue-500"
+                className="w-full px-2.5 py-1.5 rounded-md bg-[#14151a] border border-[#282b37] text-[#dadde6] focus:outline-none"
               >
                 {timeOptions.map((t) => (
                   <option key={`start-${t}`} value={t}>
@@ -142,13 +245,13 @@ export const ScheduleModal = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                종료 시간
+              <label className="block text-[11px] font-medium text-[#8e92a2] mb-1">
+                종료
               </label>
               <select
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-blue-500"
+                className="w-full px-2.5 py-1.5 rounded-md bg-[#14151a] border border-[#282b37] text-[#dadde6] focus:outline-none"
               >
                 {timeOptions.map((t) => (
                   <option key={`end-${t}`} value={t}>
@@ -161,7 +264,7 @@ export const ScheduleModal = ({
 
           {/* Color tag */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+            <label className="block text-[11px] font-medium text-[#8e92a2] mb-1">
               라벨 색상
             </label>
             <div className="flex items-center gap-2 flex-wrap">
@@ -170,13 +273,13 @@ export const ScheduleModal = ({
                   type="button"
                   key={c.id}
                   onClick={() => setTag(c.id)}
-                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
-                    tag === c.id ? 'ring-2 ring-white scale-110' : 'opacity-80 hover:opacity-100'
+                  className={`w-5 h-5 rounded-full flex items-center justify-center transition-all ${
+                    tag === c.id ? 'ring-2 ring-white scale-110' : 'opacity-60 hover:opacity-100'
                   }`}
                   style={{ backgroundColor: c.dot }}
                   title={c.name}
                 >
-                  {tag === c.id && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                  {tag === c.id && <Check className="w-2.5 h-2.5 text-[#141519] stroke-[3]" />}
                 </button>
               ))}
             </div>
@@ -184,20 +287,20 @@ export const ScheduleModal = ({
 
           {/* Note */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-              메모 및 세부 내용 (선택)
+            <label className="block text-[11px] font-medium text-[#8e92a2] mb-1">
+              메모 (선택)
             </label>
             <input
               type="text"
-              placeholder="예: 2층 대회의실 / 준비물: 노트북"
+              placeholder="예: 2층 대회의실 / 노트북 지참"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-blue-500"
+              className="w-full px-3 py-1.5 rounded-md bg-[#14151a] border border-[#282b37] text-[#dadde6] placeholder-[#626678] focus:outline-none focus:border-[#4c5067]"
             />
           </div>
 
           {/* Actions */}
-          <div className="pt-2 flex items-center justify-between border-t border-[#27272a]">
+          <div className="pt-2 flex items-center justify-between border-t border-[#2c2f3d]">
             {initialData ? (
               <button
                 type="button"
@@ -205,10 +308,10 @@ export const ScheduleModal = ({
                   onDelete(initialData.id);
                   onClose();
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 text-xs font-medium transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1 text-[#7d8191] hover:text-rose-400 text-xs transition-colors"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>일정 삭제</span>
+                <Trash2 className="w-3 h-3" />
+                <span>삭제</span>
               </button>
             ) : (
               <div />
@@ -218,15 +321,15 @@ export const ScheduleModal = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-xs font-medium transition-colors"
+                className="px-3 py-1.5 rounded-md text-[#8e92a2] hover:text-[#dadde6] transition-colors"
               >
                 취소
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors shadow-md shadow-blue-600/30"
+                className="px-3.5 py-1.5 rounded-md bg-[#dadde6] hover:bg-[#eff1f6] text-[#141519] font-semibold transition-colors"
               >
-                {initialData ? '수정 완료' : '일정 등록'}
+                {initialData ? '저장' : selectedDays.length > 1 ? `${selectedDays.length}개 요일 등록` : '추가'}
               </button>
             </div>
           </div>

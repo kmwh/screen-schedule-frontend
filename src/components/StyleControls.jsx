@@ -2,18 +2,21 @@ import React from 'react';
 import {
   RESOLUTIONS,
   GRADIENT_PRESETS,
+  WIDGET_LAYOUT_PRESETS,
+  EYE_COMFORT_BG_COLORS,
+  EYE_COMFORT_CARD_COLORS,
 } from '../constants/defaults';
+import { isDarkColor, isValidHex } from '../utils/colorUtils';
 import {
-  Monitor,
-  Palette,
   Sliders,
-  Type,
-  Layout,
   Sun,
   Moon,
-  Check,
-  Eye,
-  Columns,
+  Maximize2,
+  Move,
+  LayoutGrid,
+  Palette,
+  CreditCard,
+  Type,
   Sparkles,
 } from 'lucide-react';
 
@@ -26,51 +29,82 @@ export const StyleControls = ({
     setStyleSettings({ ...styleSettings, ...patch });
   };
 
-  // Quick Dark / Light switch
   const handleApplyTheme = (theme) => {
     if (theme === 'dark') {
       update({
         themeMode: 'dark',
-        bgType: 'gradient',
-        gradientPreset: 'midnight',
-        bgColor: '#0b0f19',
-        borderColor: 'rgba(255, 255, 255, 0.12)',
+        bgType: 'solid',
+        bgColor: '#1b2621',
+        cardBgColor: '#16211c',
+        borderColor: 'rgba(255, 255, 255, 0.08)',
+        cardOpacity: 75,
         glassOpacity: 75,
       });
     } else {
       update({
         themeMode: 'light',
-        bgType: 'gradient',
-        gradientPreset: 'minimal-light',
-        bgColor: '#f8fafc',
-        borderColor: 'rgba(0, 0, 0, 0.12)',
+        bgType: 'solid',
+        bgColor: '#f4efe6',
+        cardBgColor: '#fdfbf7',
+        borderColor: 'rgba(0, 0, 0, 0.07)',
+        cardOpacity: 85,
         glassOpacity: 85,
       });
     }
   };
 
+  const isTitleOn = styleSettings.showTitle ?? true;
+  const isSubtitleOn =
+    styleSettings.showSubtitle ?? styleSettings.showQuote ?? true;
+
   return (
-    <div className="w-80 h-full bg-[#121215] border-r border-[#27272a] flex flex-col overflow-y-auto select-none">
-      <div className="p-4 border-b border-[#27272a]">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
-          <Sliders className="w-3.5 h-3.5 text-blue-400" />
-          스타일 커스텀 패널
+    <div className="w-80 h-full bg-[#141519] border-r border-[#282a35] flex flex-col overflow-y-auto select-none text-xs">
+      <div className="p-3.5 border-b border-[#282a35] flex items-center justify-between">
+        <h3 className="font-semibold text-[#dadde6] flex items-center gap-1.5 text-xs">
+          <Sliders className="w-3.5 h-3.5 text-[#5ea881]" />
+          <span>스타일 & 컬러 설정</span>
         </h3>
-        <p className="text-[11px] text-zinc-400 mt-0.5">
-          실시간으로 바탕화면 시각 요소를 조정합니다.
-        </p>
+        <span className="text-[10px] text-[#7d8191] font-mono">v1.2</span>
       </div>
 
-      <div className="p-4 space-y-6 flex-1 text-xs">
-        {/* 1. Canvas Resolution */}
+      <div className="p-3.5 space-y-5 flex-1 text-[#8e92a2]">
+        {/* 1. Theme Presets */}
         <div>
-          <label className="font-semibold text-zinc-300 flex items-center justify-between mb-2">
-            <span className="flex items-center gap-1.5">
-              <Monitor className="w-3.5 h-3.5 text-zinc-400" />
-              캔버스 해상도 (16:9)
-            </span>
+          <label className="text-[11px] font-medium text-[#8e92a2] block mb-1.5">
+            테마 모드
           </label>
-          <div className="grid grid-cols-1 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              onClick={() => handleApplyTheme('dark')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md border text-xs transition-colors ${
+                styleSettings.themeMode === 'dark'
+                  ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7] font-medium'
+                  : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
+              }`}
+            >
+              <Moon className="w-3 h-3 text-[#5ea881]" />
+              <span>눈 편한 다크</span>
+            </button>
+            <button
+              onClick={() => handleApplyTheme('light')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md border text-xs transition-colors ${
+                styleSettings.themeMode === 'light'
+                  ? 'bg-[#282a35] border-[#d69b4c] text-[#edf0f7] font-medium'
+                  : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
+              }`}
+            >
+              <Sun className="w-3 h-3 text-[#d69b4c]" />
+              <span>저눈부심 라이트</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Canvas Resolution */}
+        <div>
+          <label className="text-[11px] font-medium text-[#8e92a2] block mb-1.5">
+            해상도 규격
+          </label>
+          <div className="space-y-1">
             {RESOLUTIONS.map((res) => {
               const isSelected =
                 styleSettings.resolutionWidth === res.width &&
@@ -84,254 +118,331 @@ export const StyleControls = ({
                       resolutionHeight: res.height,
                     })
                   }
-                  className={`w-full py-2 px-3 rounded-lg border text-left flex items-center justify-between transition-all ${
+                  className={`w-full py-1.5 px-2.5 rounded-md border text-left flex items-center justify-between text-xs transition-colors ${
                     isSelected
-                      ? 'bg-blue-600/20 border-blue-500 text-white font-medium shadow-sm'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      ? 'bg-[#282a35] border-[#424556] text-[#edf0f7] font-medium'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
                   }`}
                 >
-                  <div>
-                    <span className="font-mono">{res.label}</span>
-                  </div>
-                  {isSelected && <Check className="w-3.5 h-3.5 text-blue-400" />}
+                  <span className="font-mono text-[11px]">{res.label}</span>
+                  {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#5ea881]" />}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* 2. Quick Dark / Light Preset Switch */}
-        <div>
-          <label className="font-semibold text-zinc-300 flex items-center justify-between mb-2">
-            <span className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              퀵 테마 프리셋
+        {/* 3. Background Color & Style */}
+        <div className="space-y-3 pt-3 border-t border-[#282a35]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[#dadde6] flex items-center gap-1.5">
+              <Palette className="w-3.5 h-3.5 text-[#5ea881]" />
+              <span>배경 색상 (임의 설정 / 눈 건강 추천)</span>
             </span>
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => handleApplyTheme('dark')}
-              className={`flex items-center justify-center gap-2 py-2 rounded-lg border transition-all ${
-                styleSettings.themeMode === 'dark'
-                  ? 'bg-zinc-800 border-blue-500 text-white shadow-sm'
-                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-              }`}
-            >
-              <Moon className="w-3.5 h-3.5 text-blue-400" />
-              <span>미니멀 다크</span>
-            </button>
-            <button
-              onClick={() => handleApplyTheme('light')}
-              className={`flex items-center justify-center gap-2 py-2 rounded-lg border transition-all ${
-                styleSettings.themeMode === 'light'
-                  ? 'bg-zinc-800 border-blue-500 text-white shadow-sm'
-                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5 text-amber-400" />
-              <span>모던 라이트</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 3. Wallpaper Background Style */}
-        <div>
-          <label className="font-semibold text-zinc-300 flex items-center justify-between mb-2">
-            <span className="flex items-center gap-1.5">
-              <Palette className="w-3.5 h-3.5 text-zinc-400" />
-              전체 배경 스타일
-            </span>
-            <div className="flex rounded-md bg-zinc-900 p-0.5 border border-zinc-800 text-[10px]">
-              <button
-                onClick={() => update({ bgType: 'gradient' })}
-                className={`px-2 py-0.5 rounded ${
-                  styleSettings.bgType === 'gradient'
-                    ? 'bg-zinc-800 text-white font-bold'
-                    : 'text-zinc-500 hover:text-zinc-300'
-                }`}
-              >
-                그라데이션
-              </button>
+            <div className="flex rounded bg-[#1b1c22] p-0.5 border border-[#292b36] text-[10px]">
               <button
                 onClick={() => update({ bgType: 'solid' })}
-                className={`px-2 py-0.5 rounded ${
+                className={`px-2 py-0.5 rounded transition-colors ${
                   styleSettings.bgType === 'solid'
-                    ? 'bg-zinc-800 text-white font-bold'
-                    : 'text-zinc-500 hover:text-zinc-300'
+                    ? 'bg-[#282a35] text-[#edf0f7] font-medium'
+                    : 'text-[#6e7281] hover:text-[#dadde6]'
                 }`}
               >
                 단색
               </button>
+              <button
+                onClick={() => update({ bgType: 'gradient' })}
+                className={`px-2 py-0.5 rounded transition-colors ${
+                  styleSettings.bgType === 'gradient'
+                    ? 'bg-[#282a35] text-[#edf0f7] font-medium'
+                    : 'text-[#6e7281] hover:text-[#dadde6]'
+                }`}
+              >
+                그라데이션
+              </button>
             </div>
-          </label>
+          </div>
 
-          {styleSettings.bgType === 'gradient' ? (
-            <div className="grid grid-cols-2 gap-2 mt-2">
-              {GRADIENT_PRESETS.map((preset) => {
-                const isSelected = styleSettings.gradientPreset === preset.id;
+          {/* Arbitrary Custom Color Picker for Background */}
+          <div>
+            <span className="text-[10px] text-[#6e7281] block mb-1">
+              사용자 임의 색상 선택
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={
+                  isValidHex(styleSettings.bgColor)
+                    ? styleSettings.bgColor
+                    : '#1b2621'
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const isDark = isDarkColor(val);
+                  update({
+                    bgColor: val,
+                    bgType: 'solid',
+                    themeMode: isDark ? 'dark' : 'light',
+                  });
+                }}
+                className="w-8 h-8 rounded cursor-pointer border border-[#383b4a] bg-transparent p-0 flex-shrink-0"
+                title="클릭하여 원하는 색상 자유 선택"
+              />
+              <input
+                type="text"
+                value={styleSettings.bgColor || '#1b2621'}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  update({ bgColor: val, bgType: 'solid' });
+                  if (isValidHex(val)) {
+                    update({
+                      bgColor: val,
+                      bgType: 'solid',
+                      themeMode: isDarkColor(val) ? 'dark' : 'light',
+                    });
+                  }
+                }}
+                placeholder="#1b2621"
+                className="flex-1 px-2.5 py-1.5 rounded bg-[#1b1c22] border border-[#292b36] text-[#dadde6] font-mono text-[11px] focus:outline-none focus:border-[#5ea881]"
+              />
+            </div>
+          </div>
+
+          {/* Recommended Eye-Comfort Background Colors */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[10px] text-[#6e7281] flex items-center gap-1">
+                <Sparkles className="w-2.5 h-2.5 text-[#5ea881]" />
+                <span>눈 건강 추천 배경 색상</span>
+              </span>
+              <span className="text-[9px] text-[#5ea881]">저자극 12종</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
+              {EYE_COMFORT_BG_COLORS.map((color) => {
+                const isSelected =
+                  styleSettings.bgType === 'solid' &&
+                  styleSettings.bgColor?.toLowerCase() === color.hex.toLowerCase();
                 return (
                   <button
-                    key={preset.id}
-                    onClick={() => update({ gradientPreset: preset.id })}
-                    className={`relative rounded-lg h-12 p-1.5 flex flex-col justify-end text-left border transition-all overflow-hidden ${
+                    key={color.id}
+                    onClick={() => {
+                      update({
+                        bgColor: color.hex,
+                        bgType: 'solid',
+                        themeMode: color.type,
+                      });
+                    }}
+                    className={`rounded-md p-1.5 text-left border transition-all flex items-center gap-1.5 ${
                       isSelected
-                        ? 'ring-2 ring-blue-500 border-transparent shadow-md'
-                        : 'border-zinc-800 hover:border-zinc-600'
+                        ? 'border-[#5ea881] bg-[#282a35] text-[#edf0f7] font-medium shadow-xs'
+                        : 'border-[#292b36] hover:border-[#3d4253] bg-[#1b1c22] text-[#8e92a2]'
                     }`}
-                    style={{ background: preset.css }}
+                    title={color.desc}
                   >
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded backdrop-blur-md ${
-                        preset.isDark ? 'bg-black/60 text-white' : 'bg-white/80 text-black'
-                      }`}
-                    >
-                      {preset.name}
-                    </span>
+                      className="w-3.5 h-3.5 rounded-full flex-shrink-0 border border-white/20 shadow-xs"
+                      style={{ backgroundColor: color.hex }}
+                    />
+                    <div className="truncate flex-1">
+                      <div className="truncate text-[10px] leading-tight">
+                        {color.name}
+                      </div>
+                      <div className="text-[9px] font-mono text-[#6e7281]">
+                        {color.hex}
+                      </div>
+                    </div>
                   </button>
                 );
               })}
             </div>
-          ) : (
-            <div className="space-y-3 mt-2">
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={styleSettings.bgColor}
-                  onChange={(e) => update({ bgColor: e.target.value })}
-                  className="w-10 h-10 rounded cursor-pointer border border-zinc-700 bg-transparent p-0"
-                />
-                <input
-                  type="text"
-                  value={styleSettings.bgColor}
-                  onChange={(e) => update({ bgColor: e.target.value })}
-                  className="flex-1 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-white font-mono text-xs"
-                />
-              </div>
+          </div>
 
-              {/* Quick solid color palette */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {['#09090b', '#0f172a', '#18181b', '#1e1b4b', '#064e3b', '#31102f', '#f8fafc', '#1c1917'].map(
-                  (col) => (
+          {/* Gradient Presets (Optional view when gradient mode is chosen) */}
+          {styleSettings.bgType === 'gradient' && (
+            <div className="pt-2 border-t border-[#282a35]/60">
+              <label className="text-[10px] text-[#6e7281] block mb-1">
+                추천 그라데이션 프리셋
+              </label>
+              <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto pr-0.5">
+                {GRADIENT_PRESETS.map((preset) => {
+                  const isSelected = styleSettings.gradientPreset === preset.id;
+                  return (
                     <button
-                      key={col}
-                      onClick={() => update({ bgColor: col })}
-                      className="w-6 h-6 rounded-full border border-white/20 transition-transform hover:scale-110"
-                      style={{ backgroundColor: col }}
-                    />
-                  )
-                )}
+                      key={preset.id}
+                      onClick={() =>
+                        update({
+                          gradientPreset: preset.id,
+                          bgType: 'gradient',
+                          themeMode: preset.isDark ? 'dark' : 'light',
+                        })
+                      }
+                      className={`rounded-md p-1.5 text-left border transition-colors flex items-center gap-1.5 ${
+                        isSelected
+                          ? 'border-[#5ea881] bg-[#282a35] text-[#edf0f7] font-medium'
+                          : 'border-[#292b36] hover:border-[#3a3d4c] bg-[#1b1c22] text-[#8e92a2]'
+                      }`}
+                    >
+                      <span
+                        className="w-3.5 h-3.5 rounded flex-shrink-0 border border-white/10"
+                        style={{ background: preset.css }}
+                      />
+                      <span className="truncate text-[10px]">{preset.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
         </div>
 
-        {/* 4. Glassmorphism & Table Style */}
-        <div className="space-y-3">
-          <label className="font-semibold text-zinc-300 block">
-            글래스모피즘 & 카드 스타일
-          </label>
-
-          {/* Blur slider */}
-          <div>
-            <div className="flex items-center justify-between text-zinc-400 mb-1">
-              <span>배경 블러 (Blur)</span>
-              <span className="font-mono text-zinc-300">{styleSettings.glassBlur}px</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="32"
-              value={styleSettings.glassBlur}
-              onChange={(e) => update({ glassBlur: Number(e.target.value) })}
-              className="w-full accent-blue-600 bg-zinc-800 rounded-lg cursor-pointer"
-            />
+        {/* 4. Card Color & Glass Controls */}
+        <div className="space-y-3 pt-3 border-t border-[#282a35]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[#dadde6] flex items-center gap-1.5">
+              <CreditCard className="w-3.5 h-3.5 text-[#5ea881]" />
+              <span>카드 색상 (임의 설정 / 눈 건강 추천)</span>
+            </span>
           </div>
 
-          {/* Opacity slider */}
+          {/* Arbitrary Custom Color Picker for Card */}
           <div>
-            <div className="flex items-center justify-between text-zinc-400 mb-1">
-              <span>카드 불투명도 (Opacity)</span>
-              <span className="font-mono text-zinc-300">{styleSettings.glassOpacity}%</span>
+            <span className="text-[10px] text-[#6e7281] block mb-1">
+              카드 임의 배경색 선택
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={
+                  isValidHex(styleSettings.cardBgColor)
+                    ? styleSettings.cardBgColor
+                    : '#16211c'
+                }
+                onChange={(e) => update({ cardBgColor: e.target.value })}
+                className="w-8 h-8 rounded cursor-pointer border border-[#383b4a] bg-transparent p-0 flex-shrink-0"
+                title="원하는 카드 배경색 직접 선택"
+              />
+              <input
+                type="text"
+                value={styleSettings.cardBgColor || '#16211c'}
+                onChange={(e) => update({ cardBgColor: e.target.value })}
+                placeholder="#16211c"
+                className="flex-1 px-2.5 py-1.5 rounded bg-[#1b1c22] border border-[#292b36] text-[#dadde6] font-mono text-[11px] focus:outline-none focus:border-[#5ea881]"
+              />
+            </div>
+          </div>
+
+          {/* Recommended Eye-Comfort Card Colors */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[10px] text-[#6e7281] flex items-center gap-1">
+                <Sparkles className="w-2.5 h-2.5 text-[#5ea881]" />
+                <span>눈 건강 추천 카드 색상</span>
+              </span>
+              <span className="text-[9px] text-[#5ea881]">저자극 12종</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
+              {EYE_COMFORT_CARD_COLORS.map((color) => {
+                const isSelected =
+                  styleSettings.cardBgColor?.toLowerCase() === color.hex.toLowerCase();
+                return (
+                  <button
+                    key={color.id}
+                    onClick={() => update({ cardBgColor: color.hex })}
+                    className={`rounded-md p-1.5 text-left border transition-all flex items-center gap-1.5 ${
+                      isSelected
+                        ? 'border-[#5ea881] bg-[#282a35] text-[#edf0f7] font-medium shadow-xs'
+                        : 'border-[#292b36] hover:border-[#3d4253] bg-[#1b1c22] text-[#8e92a2]'
+                    }`}
+                    title={color.desc}
+                  >
+                    <span
+                      className="w-3.5 h-3.5 rounded-full flex-shrink-0 border border-white/20 shadow-xs"
+                      style={{ backgroundColor: color.hex }}
+                    />
+                    <div className="truncate flex-1">
+                      <div className="truncate text-[10px] leading-tight">
+                        {color.name}
+                      </div>
+                      <div className="text-[9px] font-mono text-[#6e7281]">
+                        {color.hex}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Opacity & Blur Sliders */}
+          <div className="space-y-2 pt-2 border-t border-[#282a35]/60">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-[#6e7281]">카드 불투명도</span>
+              <span className="font-mono text-[#dadde6] text-[10px]">
+                {styleSettings.cardOpacity ?? styleSettings.glassOpacity ?? 75}%
+              </span>
             </div>
             <input
               type="range"
               min="10"
               max="100"
-              value={styleSettings.glassOpacity}
-              onChange={(e) => update({ glassOpacity: Number(e.target.value) })}
-              className="w-full accent-blue-600 bg-zinc-800 rounded-lg cursor-pointer"
+              value={styleSettings.cardOpacity ?? styleSettings.glassOpacity ?? 75}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                update({ cardOpacity: val, glassOpacity: val });
+              }}
+              className="w-full accent-[#5ea881] bg-[#282a35] rounded-lg cursor-pointer h-1"
+            />
+            <div className="grid grid-cols-4 gap-1 text-[10px]">
+              {[40, 60, 80, 100].map((op) => (
+                <button
+                  key={op}
+                  onClick={() => update({ cardOpacity: op, glassOpacity: op })}
+                  className={`py-0.5 rounded border text-center transition-colors ${
+                    (styleSettings.cardOpacity ?? styleSettings.glassOpacity ?? 75) === op
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7]'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#6e7281] hover:text-[#dadde6]'
+                  }`}
+                >
+                  {op}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-[#6e7281]">배경 블러 (Blur)</span>
+              <span className="font-mono text-[#dadde6] text-[10px]">
+                {styleSettings.glassBlur ?? 16}px
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="32"
+              value={styleSettings.glassBlur ?? 16}
+              onChange={(e) => update({ glassBlur: Number(e.target.value) })}
+              className="w-full accent-[#5ea881] bg-[#282a35] rounded-lg cursor-pointer h-1"
             />
           </div>
 
-          {/* Border thickness */}
-          <div>
-            <span className="text-zinc-400 block mb-1.5">테두리 두께</span>
-            <div className="grid grid-cols-3 gap-1.5">
-              {[
-                { label: '없음', val: 0 },
-                { label: '1px 얇게', val: 1 },
-                { label: '2px 강조', val: 2 },
-              ].map((b) => (
-                <button
-                  key={b.val}
-                  onClick={() => update({ borderWidth: b.val })}
-                  className={`py-1.5 rounded-lg border text-center text-[11px] transition-all ${
-                    styleSettings.borderWidth === b.val
-                      ? 'bg-blue-600/20 border-blue-500 text-white font-medium'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {b.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Border Radius */}
-          <div>
-            <span className="text-zinc-400 block mb-1.5">모서리 둥글기</span>
-            <div className="grid grid-cols-4 gap-1">
-              {[
-                { label: '각짐', val: 'none' },
-                { label: '기본', val: 'md' },
-                { label: '부드럽게', val: '2xl' },
-                { label: '둥글게', val: '3xl' },
-              ].map((r) => (
-                <button
-                  key={r.val}
-                  onClick={() => update({ borderRadius: r.val })}
-                  className={`py-1 rounded text-center text-[10px] border transition-all ${
-                    styleSettings.borderRadius === r.val
-                      ? 'bg-blue-600/20 border-blue-500 text-white font-bold'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Typography */}
-          <div>
-            <span className="text-zinc-400 block mb-1.5 flex items-center gap-1.5">
-              <Type className="w-3.5 h-3.5 text-zinc-400" />
-              폰트 패밀리
-            </span>
-            <div className="grid grid-cols-2 gap-1.5">
+          <div className="pt-1">
+            <span className="text-[#6e7281] block mb-1 text-[10px]">서체</span>
+            <div className="grid grid-cols-2 gap-1">
               {[
-                { label: '모던 고딕', val: 'gothic', font: 'Pretendard' },
-                { label: '우아한 명조', val: 'serif', font: 'Noto Serif KR' },
-                { label: '테크 모노', val: 'mono', font: 'Fira Code' },
-                { label: '소프트 인터', val: 'rounded', font: 'Inter' },
+                { label: '고딕 (Pretendard)', val: 'gothic' },
+                { label: '명조 (Serif)', val: 'serif' },
+                { label: '모노 (Code)', val: 'mono' },
+                { label: '인터 (Inter)', val: 'rounded' },
               ].map((f) => (
                 <button
                   key={f.val}
                   onClick={() => update({ fontFamily: f.val })}
-                  className={`py-1.5 px-2 rounded-lg border text-left text-xs transition-all ${
+                  className={`py-1 px-1.5 rounded border text-center text-[10px] transition-colors ${
                     styleSettings.fontFamily === f.val
-                      ? 'bg-blue-600/20 border-blue-500 text-white font-bold'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7] font-medium'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
                   }`}
                 >
                   {f.label}
@@ -339,62 +450,347 @@ export const StyleControls = ({
               ))}
             </div>
           </div>
+
+          {/* Border Radius */}
+          <div>
+            <span className="text-[#6e7281] block mb-1 text-[10px]">모서리 둥글기</span>
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { label: '직각', val: 'none' },
+                { label: '작게', val: 'md' },
+                { label: '기본', val: 'xl' },
+                { label: '크게', val: '3xl' },
+              ].map((r) => (
+                <button
+                  key={r.val}
+                  onClick={() => update({ borderRadius: r.val })}
+                  className={`py-1 rounded border text-center text-[10px] transition-colors ${
+                    (styleSettings.borderRadius || 'xl') === r.val
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7] font-medium'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* 5. Layout Alignment */}
-        <div>
-          <label className="font-semibold text-zinc-300 block mb-1.5 flex items-center gap-1.5">
-            <Layout className="w-3.5 h-3.5 text-zinc-400" />
-            화면 레이아웃 정렬
-          </label>
-          <div className="grid grid-cols-3 gap-1.5">
-            {[
-              { label: '좌측 정렬', val: 'left' },
-              { label: '화면 중앙', val: 'center' },
-              { label: '우측 정렬', val: 'right' },
-            ].map((align) => (
+        {/* 5. Header Texts (Individually Toggleable On/Off) */}
+        <div className="space-y-3 pt-3 border-t border-[#282a35]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[#dadde6] flex items-center gap-1.5">
+              <Type className="w-3.5 h-3.5 text-[#5ea881]" />
+              <span>헤더 텍스트 (개별 On/Off)</span>
+            </span>
+          </div>
+
+          {/* 5-1. Main Title Toggle & Input */}
+          <div className="p-2.5 rounded-md bg-[#1b1c22] border border-[#292b36] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium text-[#dadde6]">
+                메인 타이틀
+              </span>
               <button
-                key={align.val}
-                onClick={() => update({ layoutAlign: align.val })}
-                className={`py-1.5 rounded-lg border text-center text-[11px] transition-all ${
-                  styleSettings.layoutAlign === align.val
-                    ? 'bg-blue-600/20 border-blue-500 text-white font-bold'
-                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                type="button"
+                onClick={() => update({ showTitle: !isTitleOn })}
+                className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                  isTitleOn
+                    ? 'bg-[#5ea881]/20 text-[#5ea881] border border-[#5ea881]/40'
+                    : 'bg-[#242631] text-[#6e7281] border border-[#333646]'
                 }`}
               >
-                {align.label}
+                {isTitleOn ? 'ON' : 'OFF'}
               </button>
-            ))}
+            </div>
+            {isTitleOn && (
+              <input
+                type="text"
+                value={styleSettings.wallpaperTitle ?? 'WEEKLY FOCUS'}
+                onChange={(e) => update({ wallpaperTitle: e.target.value })}
+                placeholder="타이틀 입력..."
+                className="w-full px-2 py-1 bg-[#141519] border border-[#292b36] rounded text-[#dadde6] text-xs focus:outline-none focus:border-[#5ea881]"
+              />
+            )}
           </div>
-          <p className="text-[10px] text-zinc-500 mt-1">
-            *바탕화면 좌측에 아이콘이 많다면 '우측 정렬'이 유용합니다.
-          </p>
+
+          {/* 5-2. Subtitle / Quote Toggle & Input */}
+          <div className="p-2.5 rounded-md bg-[#1b1c22] border border-[#292b36] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium text-[#dadde6]">
+                서브타이틀 / 문구
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  update({
+                    showSubtitle: !isSubtitleOn,
+                    showQuote: !isSubtitleOn,
+                  })
+                }
+                className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                  isSubtitleOn
+                    ? 'bg-[#5ea881]/20 text-[#5ea881] border border-[#5ea881]/40'
+                    : 'bg-[#242631] text-[#6e7281] border border-[#333646]'
+                }`}
+              >
+                {isSubtitleOn ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            {isSubtitleOn && (
+              <input
+                type="text"
+                value={
+                  styleSettings.wallpaperSubtitle ??
+                  styleSettings.quoteText ??
+                  'Stay focused, stay consistent'
+                }
+                onChange={(e) =>
+                  update({
+                    wallpaperSubtitle: e.target.value,
+                    quoteText: e.target.value,
+                  })
+                }
+                placeholder="서브 문구 입력..."
+                className="w-full px-2 py-1 bg-[#141519] border border-[#292b36] rounded text-[#dadde6] text-xs focus:outline-none focus:border-[#5ea881]"
+              />
+            )}
+          </div>
         </div>
 
-        {/* 6. Mode-specific Options */}
-        {mode === 'todo' && (
-          <div className="space-y-3 pt-2 border-t border-zinc-800">
-            <label className="font-semibold text-zinc-300 block flex items-center gap-1.5">
-              <Columns className="w-3.5 h-3.5 text-zinc-400" />
-              할 일 레이아웃 옵션
-            </label>
+        {/* 6. Widget Size & Custom Placement */}
+        <div className="space-y-3.5 pt-3 border-t border-[#282a35]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[#dadde6] flex items-center gap-1.5">
+              <LayoutGrid className="w-3.5 h-3.5 text-[#5ea881]" />
+              <span>위젯 크기 및 배치</span>
+            </span>
+          </div>
 
-            {/* Todo Columns */}
+          {/* Quick Layout Presets */}
+          <div>
+            <label className="text-[10px] text-[#6e7281] block mb-1">
+              배치 프리셋
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {WIDGET_LAYOUT_PRESETS.map((preset) => {
+                const isSelected =
+                  styleSettings.widgetWidth === preset.width &&
+                  styleSettings.widgetHeight === preset.height &&
+                  styleSettings.widgetPosX === preset.posX &&
+                  styleSettings.widgetPosY === preset.posY;
+                return (
+                  <button
+                    key={preset.id}
+                    onClick={() =>
+                      update({
+                        widgetWidth: preset.width,
+                        widgetHeight: preset.height,
+                        widgetPosX: preset.posX,
+                        widgetPosY: preset.posY,
+                        layoutPreset: preset.id,
+                      })
+                    }
+                    className={`p-1.5 rounded-md border text-left transition-all ${
+                      isSelected
+                        ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7] font-medium shadow-xs'
+                        : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6] hover:border-[#3a3e4e]'
+                    }`}
+                  >
+                    <div className="text-[11px] font-medium leading-tight">
+                      {preset.label}
+                    </div>
+                    <div className="text-[9px] text-[#6e7281] mt-0.5 truncate">
+                      {preset.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Size Adjustments */}
+          <div className="space-y-2 pt-1 border-t border-[#282a35]/60">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-[#8e92a2] flex items-center gap-1">
+                <Maximize2 className="w-3 h-3 text-[#6e7281]" />
+                <span>너비 (Width)</span>
+              </span>
+              <span className="font-mono text-[#dadde6] text-[10px]">
+                {styleSettings.widgetWidth ?? 92}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="50"
+              max="100"
+              value={styleSettings.widgetWidth ?? 92}
+              onChange={(e) =>
+                update({ widgetWidth: Number(e.target.value), layoutPreset: 'custom' })
+              }
+              className="w-full accent-[#5ea881] bg-[#282a35] rounded-lg cursor-pointer h-1"
+            />
+            <div className="grid grid-cols-4 gap-1 text-[10px]">
+              {[66, 76, 92, 100].map((w) => (
+                <button
+                  key={w}
+                  onClick={() => update({ widgetWidth: w, layoutPreset: 'custom' })}
+                  className={`py-0.5 rounded border text-center transition-colors ${
+                    (styleSettings.widgetWidth ?? 92) === w
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7]'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#6e7281] hover:text-[#dadde6]'
+                  }`}
+                >
+                  {w}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-[#8e92a2] flex items-center gap-1">
+                <Maximize2 className="w-3 h-3 text-[#6e7281] rotate-90" />
+                <span>높이 (Height)</span>
+              </span>
+              <span className="font-mono text-[#dadde6] text-[10px]">
+                {styleSettings.widgetHeight ?? 84}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="45"
+              max="96"
+              value={styleSettings.widgetHeight ?? 84}
+              onChange={(e) =>
+                update({ widgetHeight: Number(e.target.value), layoutPreset: 'custom' })
+              }
+              className="w-full accent-[#5ea881] bg-[#282a35] rounded-lg cursor-pointer h-1"
+            />
+            <div className="grid grid-cols-4 gap-1 text-[10px]">
+              {[68, 74, 84, 94].map((h) => (
+                <button
+                  key={h}
+                  onClick={() => update({ widgetHeight: h, layoutPreset: 'custom' })}
+                  className={`py-0.5 rounded border text-center transition-colors ${
+                    (styleSettings.widgetHeight ?? 84) === h
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7]'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#6e7281] hover:text-[#dadde6]'
+                  }`}
+                >
+                  {h}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Position Adjustments */}
+          <div className="space-y-2 pt-1 border-t border-[#282a35]/60">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-[#8e92a2] flex items-center gap-1">
+                <Move className="w-3 h-3 text-[#6e7281]" />
+                <span>가로 위치 (X)</span>
+              </span>
+              <span className="font-mono text-[#dadde6] text-[10px]">
+                {styleSettings.widgetPosX ?? 50}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={styleSettings.widgetPosX ?? 50}
+              onChange={(e) =>
+                update({ widgetPosX: Number(e.target.value), layoutPreset: 'custom' })
+              }
+              className="w-full accent-[#5ea881] bg-[#282a35] rounded-lg cursor-pointer h-1"
+            />
+            <div className="grid grid-cols-3 gap-1 text-[10px]">
+              {[
+                { label: '좌측', val: 0 },
+                { label: '중앙', val: 50 },
+                { label: '우측', val: 100 },
+              ].map((pos) => (
+                <button
+                  key={pos.val}
+                  onClick={() => update({ widgetPosX: pos.val, layoutPreset: 'custom' })}
+                  className={`py-0.5 rounded border text-center transition-colors ${
+                    (styleSettings.widgetPosX ?? 50) === pos.val
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7]'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#6e7281] hover:text-[#dadde6]'
+                  }`}
+                >
+                  {pos.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-[#8e92a2] flex items-center gap-1">
+                <Move className="w-3 h-3 text-[#6e7281] rotate-90" />
+                <span>세로 위치 (Y)</span>
+              </span>
+              <span className="font-mono text-[#dadde6] text-[10px]">
+                {styleSettings.widgetPosY ?? 50}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={styleSettings.widgetPosY ?? 50}
+              onChange={(e) =>
+                update({ widgetPosY: Number(e.target.value), layoutPreset: 'custom' })
+              }
+              className="w-full accent-[#5ea881] bg-[#282a35] rounded-lg cursor-pointer h-1"
+            />
+            <div className="grid grid-cols-3 gap-1 text-[10px]">
+              {[
+                { label: '상단', val: 0 },
+                { label: '중앙', val: 50 },
+                { label: '하단', val: 100 },
+              ].map((pos) => (
+                <button
+                  key={pos.val}
+                  onClick={() => update({ widgetPosY: pos.val, layoutPreset: 'custom' })}
+                  className={`py-0.5 rounded border text-center transition-colors ${
+                    (styleSettings.widgetPosY ?? 50) === pos.val
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7]'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#6e7281] hover:text-[#dadde6]'
+                  }`}
+                >
+                  {pos.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* 7. Mode-specific Options for Todo */}
+        {mode === 'todo' && (
+          <div className="space-y-3 pt-3 border-t border-[#282a35]">
+            <span className="text-[11px] font-medium text-[#8e92a2] block">
+              할 일 옵션
+            </span>
+
             <div>
-              <span className="text-zinc-400 block mb-1">그리드 열 개수</span>
-              <div className="grid grid-cols-3 gap-1.5">
+              <span className="text-[#6e7281] block mb-1 text-[11px]">열 배치</span>
+              <div className="grid grid-cols-3 gap-1">
                 {[
-                  { label: '2열 배치', val: 2 },
-                  { label: '3열 배치', val: 3 },
-                  { label: '4열 배치', val: 4 },
+                  { label: '2열', val: 2 },
+                  { label: '3열', val: 3 },
+                  { label: '4열', val: 4 },
                 ].map((col) => (
                   <button
                     key={col.val}
                     onClick={() => update({ todoColumns: col.val })}
-                    className={`py-1.5 rounded-lg border text-center text-[11px] transition-all ${
+                    className={`py-1 rounded border text-center text-[11px] transition-colors ${
                       styleSettings.todoColumns === col.val
-                        ? 'bg-blue-600/20 border-blue-500 text-white font-bold'
-                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                        ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7] font-medium'
+                        : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
                     }`}
                   >
                     {col.label}
@@ -403,22 +799,21 @@ export const StyleControls = ({
               </div>
             </div>
 
-            {/* Completed Todo Style */}
             <div>
-              <span className="text-zinc-400 block mb-1">완료 항목 표시 방식</span>
-              <div className="grid grid-cols-3 gap-1.5">
+              <span className="text-[#6e7281] block mb-1 text-[11px]">완료 항목</span>
+              <div className="grid grid-cols-3 gap-1">
                 {[
                   { label: '취소선', val: 'strike' },
                   { label: '흐리게', val: 'dim' },
-                  { label: '숨기기', val: 'hide' },
+                  { label: '숨김', val: 'hide' },
                 ].map((st) => (
                   <button
                     key={st.val}
                     onClick={() => update({ completedStyle: st.val })}
-                    className={`py-1.5 rounded-lg border text-center text-[11px] transition-all ${
+                    className={`py-1 rounded border text-center text-[11px] transition-colors ${
                       styleSettings.completedStyle === st.val
-                        ? 'bg-blue-600/20 border-blue-500 text-white font-bold'
-                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                        ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7] font-medium'
+                        : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
                     }`}
                   >
                     {st.label}
@@ -428,58 +823,6 @@ export const StyleControls = ({
             </div>
           </div>
         )}
-
-        {/* 7. Wallpaper Header & Text Customization */}
-        <div className="space-y-3 pt-2 border-t border-zinc-800">
-          <label className="font-semibold text-zinc-300 block">
-            바탕화면 헤더 텍스트
-          </label>
-
-          <div>
-            <span className="text-zinc-400 block mb-1">메인 타이틀</span>
-            <input
-              type="text"
-              value={styleSettings.wallpaperTitle}
-              onChange={(e) => update({ wallpaperTitle: e.target.value })}
-              className="w-full px-2.5 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-white text-xs"
-              placeholder="예: WEEKLY SCHEDULE"
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-zinc-400">서브 문구 / 명언</span>
-              <label className="flex items-center gap-1.5 text-zinc-400 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={styleSettings.showQuote}
-                  onChange={(e) => update({ showQuote: e.target.checked })}
-                  className="rounded accent-blue-600"
-                />
-                <span className="text-[10px]">표시</span>
-              </label>
-            </div>
-            {styleSettings.showQuote && (
-              <input
-                type="text"
-                value={styleSettings.quoteText}
-                onChange={(e) => update({ quoteText: e.target.value })}
-                className="w-full px-2.5 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-white text-xs"
-                placeholder="예: The secret of getting ahead is getting started."
-              />
-            )}
-          </div>
-
-          <div className="flex items-center justify-between py-1">
-            <span className="text-zinc-400">디지털 시계 & 날짜 표시</span>
-            <input
-              type="checkbox"
-              checked={styleSettings.showClock}
-              onChange={(e) => update({ showClock: e.target.checked })}
-              className="rounded accent-blue-600 cursor-pointer"
-            />
-          </div>
-        </div>
       </div>
     </div>
   );

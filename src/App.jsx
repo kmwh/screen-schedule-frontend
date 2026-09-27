@@ -38,9 +38,10 @@ export function App() {
   const [todoData, setTodoData] = useState(() =>
     loadFromStorage(STORAGE_KEYS.TODO, DEFAULT_TODO_DATA)
   );
-  const [styleSettings, setStyleSettings] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.STYLE, DEFAULT_STYLE_SETTINGS)
-  );
+  const [styleSettings, setStyleSettings] = useState(() => {
+    const loaded = loadFromStorage(STORAGE_KEYS.STYLE, DEFAULT_STYLE_SETTINGS);
+    return { ...DEFAULT_STYLE_SETTINGS, ...loaded };
+  });
 
   // Export & UI states
   const [isExporting, setIsExporting] = useState(false);
@@ -118,7 +119,7 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#09090b] text-[#f4f4f5]">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#18191e] text-[#dadde6]">
       {/* 1. Left Sidebar */}
       <Sidebar
         activeMode={activeMode}
@@ -169,6 +170,7 @@ export function App() {
                 scheduleData={scheduleData}
                 todoData={todoData}
                 styleSettings={styleSettings}
+                setStyleSettings={setStyleSettings}
               />
             </div>
           )}

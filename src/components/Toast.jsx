@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
-export const Toast = ({ message, type = 'success', onClose, duration = 3500 }) => {
+export const Toast = ({ message, type = 'success', onClose, duration = 3000 }) => {
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => {
@@ -12,32 +12,16 @@ export const Toast = ({ message, type = 'success', onClose, duration = 3500 }) =
 
   if (!message) return null;
 
-  const icons = {
-    success: <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />,
-    error: <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />,
-    info: <Info className="w-4 h-4 text-blue-400 flex-shrink-0" />,
-  };
-
-  const borders = {
-    success: 'border-emerald-500/30 bg-emerald-950/40 text-emerald-200',
-    error: 'border-rose-500/30 bg-rose-950/40 text-rose-200',
-    info: 'border-blue-500/30 bg-blue-950/40 text-blue-200',
-  };
-
   return (
-    <div className="fixed bottom-6 right-6 z-50 animate-bounce-in max-w-sm">
-      <div
-        className={`flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-md shadow-2xl ${
-          borders[type] || borders.info
-        }`}
-      >
-        {icons[type] || icons.info}
-        <span className="text-xs font-medium leading-snug">{message}</span>
+    <div className="fixed bottom-5 right-5 z-50 animate-fadeIn max-w-sm">
+      <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#1f212a] border border-[#313444] shadow-xl text-xs text-[#dadde6]">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
+        <span className="font-normal">{message}</span>
         <button
           onClick={onClose}
-          className="ml-2 p-0.5 rounded text-white/50 hover:text-white transition-colors"
+          className="ml-2 p-0.5 rounded text-[#7d8191] hover:text-[#dadde6] transition-colors"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-3 h-3" />
         </button>
       </div>
     </div>

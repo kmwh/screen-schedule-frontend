@@ -7,11 +7,8 @@ import {
   ChevronUp,
   ChevronDown,
   Sparkles,
-  AlertCircle,
   FolderPlus,
-  Tag,
   CheckCircle2,
-  Circle,
 } from 'lucide-react';
 
 export const TodoEditor = ({
@@ -22,13 +19,11 @@ export const TodoEditor = ({
   const [newSectionColor, setNewSectionColor] = useState('blue');
   const [isAddingSection, setIsAddingSection] = useState(false);
 
-  // New todo item input state per section
   const [itemInputs, setItemInputs] = useState({});
   const [itemPriorities, setItemPriorities] = useState({});
 
   const sections = todoData.sections || [];
 
-  // Toggle todo completion
   const handleToggleItem = (sectionId, itemId) => {
     const updated = sections.map((sec) => {
       if (sec.id !== sectionId) return sec;
@@ -42,7 +37,6 @@ export const TodoEditor = ({
     setTodoData({ ...todoData, sections: updated });
   };
 
-  // Add item to section
   const handleAddItem = (sectionId) => {
     const text = itemInputs[sectionId]?.trim();
     if (!text) return;
@@ -67,7 +61,6 @@ export const TodoEditor = ({
     setItemInputs({ ...itemInputs, [sectionId]: '' });
   };
 
-  // Delete item
   const handleDeleteItem = (sectionId, itemId) => {
     const updated = sections.map((sec) => {
       if (sec.id !== sectionId) return sec;
@@ -79,7 +72,6 @@ export const TodoEditor = ({
     setTodoData({ ...todoData, sections: updated });
   };
 
-  // Move item up/down
   const handleMoveItem = (sectionId, itemIndex, direction) => {
     const section = sections.find((s) => s.id === sectionId);
     if (!section) return;
@@ -97,7 +89,6 @@ export const TodoEditor = ({
     setTodoData({ ...todoData, sections: updated });
   };
 
-  // Add section
   const handleCreateSection = (e) => {
     e.preventDefault();
     if (!newSectionTitle.trim()) return;
@@ -118,7 +109,6 @@ export const TodoEditor = ({
     setIsAddingSection(false);
   };
 
-  // Delete section
   const handleDeleteSection = (sectionId) => {
     if (window.confirm('이 섹션과 포함된 모든 할 일을 삭제하시겠습니까?')) {
       const updated = sections.filter((s) => s.id !== sectionId);
@@ -126,7 +116,6 @@ export const TodoEditor = ({
     }
   };
 
-  // Update section title
   const handleUpdateSectionTitle = (sectionId, title) => {
     const updated = sections.map((sec) =>
       sec.id === sectionId ? { ...sec, title } : sec
@@ -134,12 +123,10 @@ export const TodoEditor = ({
     setTodoData({ ...todoData, sections: updated });
   };
 
-  // Load sample todo
   const handleLoadSample = () => {
     setTodoData(DEFAULT_TODO_DATA);
   };
 
-  // Clear completed
   const handleClearCompleted = () => {
     const updated = sections.map((sec) => ({
       ...sec,
@@ -153,109 +140,95 @@ export const TodoEditor = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#0e0e11] overflow-hidden">
+    <div className="flex-1 flex flex-col h-full bg-[#18191e] overflow-hidden select-none">
       {/* Action Toolbar */}
-      <div className="p-4 border-b border-[#27272a] bg-[#121215] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="px-5 py-3 border-b border-[#282a35] bg-[#141519] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
           <button
             onClick={() => setIsAddingSection(true)}
             disabled={sections.length >= 6}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-md transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold shadow-sm transition-all ${
               sections.length >= 6
-                ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
-                : 'bg-blue-600 hover:bg-blue-500 text-white shadow-blue-600/20'
+                ? 'bg-[#22242d] text-[#6e7281] cursor-not-allowed border border-[#313442]'
+                : 'bg-[#dadde6] hover:bg-[#eff1f6] text-[#141519]'
             }`}
           >
-            <FolderPlus className="w-4 h-4" />
-            <span>새 카테고리 섹션 추가 ({sections.length}/6)</span>
+            <FolderPlus className="w-3.5 h-3.5" />
+            <span>섹션 추가</span>
           </button>
 
           <button
             onClick={handleLoadSample}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1c1d24] text-xs transition-colors border border-[#292b36]"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>샘플 할 일 불러오기</span>
+            <Sparkles className="w-3.5 h-3.5 text-[#8e92a2]" />
+            <span>샘플 불러오기</span>
           </button>
 
           <button
             onClick={handleClearCompleted}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 text-xs font-medium transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[#7d8191] hover:text-[#c2c5d2] hover:bg-[#1c1d24] text-xs transition-colors"
           >
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>완료 항목 일괄 정리</span>
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>완료 항목 정리</span>
           </button>
         </div>
 
-        <div className="text-xs text-zinc-400 font-mono">
+        <div className="text-xs text-[#6e7281] font-mono">
           총 {sections.reduce((acc, s) => acc + (s.items?.length || 0), 0)}개 할 일
         </div>
       </div>
 
-      {/* Guide notice */}
-      <div className="px-6 py-2 bg-blue-950/20 border-b border-blue-900/30 flex items-center justify-between text-[11px] text-blue-300">
-        <div className="flex items-center gap-2">
-          <AlertCircle className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
-          <span>섹션별로 할 일을 추가하고, 우선순위를 지정하며 순서를 조절할 수 있습니다. 엔터키를 치면 바로 추가됩니다.</span>
-        </div>
-      </div>
-
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-5">
         {/* Modal for adding section */}
         {isAddingSection && (
-          <div className="mb-6 p-4 rounded-xl bg-[#18181b] border border-blue-500/50 shadow-xl max-w-xl">
-            <h4 className="text-xs font-bold text-white mb-2 flex items-center gap-2">
-              <FolderPlus className="w-4 h-4 text-blue-400" />
-              새 섹션 생성
-            </h4>
-            <div className="flex flex-col sm:flex-row items-center gap-3">
+          <div className="mb-5 p-3.5 rounded-lg bg-[#1f212a] border border-[#313444] shadow-xl max-w-lg">
+            <div className="flex items-center gap-2.5">
               <input
                 type="text"
                 autoFocus
-                placeholder="섹션 제목 (예: 🚀 Work, 🎯 Goals, 💡 Ideas...)"
+                placeholder="섹션 이름 (예: Work, Project, Goals)..."
                 value={newSectionTitle}
                 onChange={(e) => setNewSectionTitle(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleCreateSection(e);
                 }}
-                className="flex-1 w-full px-3 py-1.5 text-sm bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                className="flex-1 px-3 py-1.5 text-xs bg-[#16171d] border border-[#292b36] rounded text-[#dadde6] focus:outline-none focus:border-[#4c5067]"
               />
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 {COLOR_TAGS.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => setNewSectionColor(c.id)}
-                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
-                      newSectionColor === c.id ? 'ring-2 ring-white scale-110' : 'opacity-70'
+                    className={`w-4 h-4 rounded-full transition-all ${
+                      newSectionColor === c.id ? 'ring-2 ring-white scale-110' : 'opacity-50 hover:opacity-80'
                     }`}
                     style={{ backgroundColor: c.dot }}
                   />
                 ))}
               </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                <button
-                  onClick={() => setIsAddingSection(false)}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-400 text-xs hover:text-white"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={handleCreateSection}
-                  className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500"
-                >
-                  생성
-                </button>
-              </div>
+              <button
+                onClick={() => setIsAddingSection(false)}
+                className="px-2.5 py-1.5 text-xs text-[#8e92a2] hover:text-[#dadde6]"
+              >
+                취소
+              </button>
+              <button
+                onClick={handleCreateSection}
+                className="px-3 py-1.5 rounded bg-[#dadde6] text-[#141519] text-xs font-semibold hover:bg-[#eff1f6]"
+              >
+                추가
+              </button>
             </div>
           </div>
         )}
 
         {/* Sections Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {sections.map((section) => {
             const tag = getTagData(section.color || 'blue');
             const totalCount = section.items?.length || 0;
@@ -264,42 +237,39 @@ export const TodoEditor = ({
             return (
               <div
                 key={section.id}
-                className="flex flex-col rounded-xl bg-[#141418] border border-[#27272a] shadow-md overflow-hidden transition-all hover:border-zinc-700"
+                className="flex flex-col rounded-lg bg-[#1a1b22] border border-[#272936] shadow-sm overflow-hidden transition-colors hover:border-[#383b4c]"
               >
                 {/* Section Header */}
-                <div
-                  className="px-4 py-3 border-b border-[#27272a] flex items-center justify-between"
-                  style={{ borderTop: `3px solid ${tag.dot}` }}
-                >
+                <div className="px-3.5 py-2.5 border-b border-[#272936] flex items-center justify-between">
                   <div className="flex items-center gap-2 flex-1 mr-2">
                     <span
-                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                      className="w-2 h-2 rounded-full flex-shrink-0"
                       style={{ backgroundColor: tag.dot }}
                     />
                     <input
                       type="text"
                       value={section.title}
                       onChange={(e) => handleUpdateSectionTitle(section.id, e.target.value)}
-                      className="text-sm font-bold text-white bg-transparent border-b border-transparent hover:border-zinc-700 focus:border-blue-500 focus:bg-zinc-900/50 px-1 py-0.5 rounded transition-colors w-full"
+                      className="text-xs font-semibold text-[#dadde6] bg-transparent border-b border-transparent hover:border-[#383b4c] focus:border-[#4c5067] px-1 py-0.5 rounded transition-colors w-full focus:outline-none"
                     />
                   </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className="text-[11px] font-mono text-zinc-400">
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <span className="text-[10px] font-mono text-[#6e7281]">
                       {completedCount}/{totalCount}
                     </span>
                     <button
                       onClick={() => handleDeleteSection(section.id)}
-                      className="p-1 rounded text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                      className="p-1 rounded text-[#6e7281] hover:text-rose-400 transition-colors"
                       title="섹션 삭제"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
                 </div>
 
-                {/* Quick Add Input Bar */}
-                <div className="p-3 border-b border-[#27272a]/60 bg-zinc-900/30 flex items-center gap-2">
+                {/* Quick Add Bar */}
+                <div className="p-2 border-b border-[#232530] bg-[#16171d] flex items-center gap-1.5">
                   <input
                     type="text"
                     placeholder="새 할 일 입력 후 Enter..."
@@ -310,10 +280,9 @@ export const TodoEditor = ({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleAddItem(section.id);
                     }}
-                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500"
+                    className="flex-1 px-2.5 py-1 rounded bg-[#1e2028] border border-[#292b36] text-xs text-[#dadde6] placeholder-[#626678] focus:outline-none focus:border-[#4c5067]"
                   />
 
-                  {/* Priority selector */}
                   <select
                     value={itemPriorities[section.id] || 'medium'}
                     onChange={(e) =>
@@ -322,7 +291,7 @@ export const TodoEditor = ({
                         [section.id]: e.target.value,
                       })
                     }
-                    className="px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 focus:outline-none"
+                    className="px-1.5 py-1 rounded bg-[#1e2028] border border-[#292b36] text-[10px] text-[#8e92a2] focus:outline-none font-mono"
                     title="우선순위"
                   >
                     <option value="high">High</option>
@@ -332,100 +301,92 @@ export const TodoEditor = ({
 
                   <button
                     onClick={() => handleAddItem(section.id)}
-                    className="p-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition-colors"
+                    className="p-1 rounded bg-[#282a35] hover:bg-[#343746] text-[#dadde6] transition-colors"
                     title="추가"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-3 h-3" />
                   </button>
                 </div>
 
                 {/* Items List */}
-                <div className="p-3 flex-1 flex flex-col gap-1.5 min-h-[160px] max-h-[380px] overflow-y-auto">
+                <div className="p-2 flex-1 flex flex-col gap-1 min-h-[140px] max-h-[340px] overflow-y-auto">
                   {section.items.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center text-zinc-500 text-xs py-8">
-                      <span>등록된 할 일이 없습니다.</span>
-                      <span className="text-[10px] text-zinc-600 mt-1">상단 입력창에서 추가해보세요.</span>
+                    <div className="flex-1 flex flex-col items-center justify-center text-[#5a5d6e] text-[11px] py-6">
+                      <span>할 일이 없습니다.</span>
                     </div>
                   ) : (
                     section.items.map((item, index) => (
                       <div
                         key={item.id}
-                        className={`group flex items-center justify-between p-2 rounded-lg border transition-all ${
+                        className={`group flex items-center justify-between p-1.5 rounded transition-colors ${
                           item.completed
-                            ? 'bg-zinc-900/40 border-zinc-800/60 opacity-60'
-                            : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-700'
+                            ? 'bg-[#141519]/40 opacity-40'
+                            : 'hover:bg-[#232532]/60'
                         }`}
                       >
                         {/* Checkbox & text */}
-                        <div className="flex items-start gap-2.5 flex-1 min-w-0 mr-2">
+                        <div className="flex items-start gap-2 flex-1 min-w-0 mr-1">
                           <button
                             type="button"
                             onClick={() => handleToggleItem(section.id, item.id)}
-                            className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center flex-shrink-0 transition-colors ${
+                            className={`w-3.5 h-3.5 rounded mt-0.5 flex items-center justify-center flex-shrink-0 transition-colors ${
                               item.completed
-                                ? 'bg-blue-600 text-white'
-                                : 'border border-zinc-600 hover:border-blue-400 bg-zinc-800'
+                                ? 'bg-[#5ea881] text-[#121815]'
+                                : 'border border-[#4a4e60] hover:border-[#7c8092] bg-transparent'
                             }`}
                           >
-                            {item.completed && <Check className="w-3 h-3 stroke-[3]" />}
+                            {item.completed && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                           </button>
 
                           <span
-                            className={`text-xs break-words select-text ${
+                            className={`text-xs break-words leading-tight ${
                               item.completed
-                                ? 'line-through text-zinc-500'
-                                : 'text-zinc-200'
+                                ? 'line-through text-[#6e7284]'
+                                : 'text-[#dadde6]'
                             }`}
                           >
                             {item.text}
                           </span>
                         </div>
 
-                        {/* Priority & Reorder & Delete */}
+                        {/* Priority & Actions */}
                         <div className="flex items-center gap-1 flex-shrink-0">
-                          {/* Priority badge */}
                           {item.priority && (
                             <span
-                              className={`text-[9px] px-1.5 py-0.5 rounded font-mono uppercase tracking-wider font-semibold ${
+                              className={`text-[9px] font-mono uppercase px-1 rounded ${
                                 item.priority === 'high'
-                                  ? 'bg-rose-500/20 text-rose-300'
+                                  ? 'text-rose-400'
                                   : item.priority === 'medium'
-                                  ? 'bg-amber-500/20 text-amber-300'
-                                  : 'bg-blue-500/20 text-blue-300'
+                                  ? 'text-amber-400'
+                                  : 'text-[#6e7284]'
                               }`}
                             >
-                              {item.priority}
+                              {item.priority[0].toUpperCase()}
                             </span>
                           )}
 
-                          {/* Reorder Buttons */}
-                          <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
                             <button
                               onClick={() => handleMoveItem(section.id, index, -1)}
                               disabled={index === 0}
-                              className="p-0.5 text-zinc-500 hover:text-white disabled:opacity-20"
-                              title="위로 이동"
+                              className="p-0.5 text-[#6e7281] hover:text-[#dadde6] disabled:opacity-20"
                             >
                               <ChevronUp className="w-3 h-3" />
                             </button>
                             <button
                               onClick={() => handleMoveItem(section.id, index, 1)}
                               disabled={index === section.items.length - 1}
-                              className="p-0.5 text-zinc-500 hover:text-white disabled:opacity-20"
-                              title="아래로 이동"
+                              className="p-0.5 text-[#6e7281] hover:text-[#dadde6] disabled:opacity-20"
                             >
                               <ChevronDown className="w-3 h-3" />
                             </button>
+                            <button
+                              onClick={() => handleDeleteItem(section.id, item.id)}
+                              className="p-0.5 text-[#6e7281] hover:text-rose-400 ml-0.5"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
                           </div>
-
-                          {/* Delete Item */}
-                          <button
-                            onClick={() => handleDeleteItem(section.id, item.id)}
-                            className="p-1 text-zinc-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                            title="삭제"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
                         </div>
                       </div>
                     ))

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, CheckSquare, RotateCcw, CheckCircle2, Sparkles, Monitor, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, CheckSquare, RotateCcw, ChevronLeft, ChevronRight, LayoutTemplate } from 'lucide-react';
 
 export const Sidebar = ({
   activeMode,
@@ -7,67 +7,57 @@ export const Sidebar = ({
   onResetAll,
   isCollapsed,
   setIsCollapsed,
-  lastSavedTime,
 }) => {
   const menuItems = [
     {
       id: 'weekly',
-      label: '1주 스케줄 바탕화면',
-      desc: '월~일 주간 타임테이블',
+      label: '1주 스케줄',
       icon: Calendar,
-      badge: 'Weekly',
     },
     {
       id: 'todo',
-      label: '할 일 스케줄 바탕화면',
-      desc: '카테고리별 목표 & Todo',
+      label: '할 일 관리',
       icon: CheckSquare,
-      badge: 'Tasks',
     },
   ];
 
   return (
     <aside
-      className={`relative flex flex-col bg-[#121215] border-r border-[#27272a] transition-all duration-300 z-20 ${
-        isCollapsed ? 'w-16' : 'w-[240px]'
+      className={`relative flex flex-col bg-[#141519] border-r border-[#282a35] transition-all duration-200 z-20 select-none ${
+        isCollapsed ? 'w-14' : 'w-[220px]'
       }`}
     >
       {/* Brand Header */}
-      <div className="h-16 flex items-center justify-between px-4 border-b border-[#27272a]">
+      <div className="h-14 flex items-center justify-between px-3.5 border-b border-[#282a35]">
         {!isCollapsed ? (
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20 flex-shrink-0">
-              <Monitor className="w-4 h-4" />
+          <div className="flex items-center gap-2 overflow-hidden">
+            <div className="w-6 h-6 rounded-md bg-[#21232b] border border-[#313340] flex items-center justify-center text-[#cfd3e0] flex-shrink-0">
+              <LayoutTemplate className="w-3.5 h-3.5" />
             </div>
-            <div className="truncate">
-              <span className="font-bold text-sm tracking-tight text-white block">
-                DeskCanvas
-              </span>
-              <span className="text-[10px] text-zinc-400 block font-medium">
-                Wallpaper Studio
-              </span>
-            </div>
+            <span className="font-semibold text-xs tracking-tight text-[#dadde6] truncate">
+              DeskCanvas
+            </span>
           </div>
         ) : (
-          <div className="w-8 h-8 mx-auto rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-            <Monitor className="w-4 h-4" />
+          <div className="w-6 h-6 mx-auto rounded-md bg-[#21232b] border border-[#313340] flex items-center justify-center text-[#cfd3e0]">
+            <LayoutTemplate className="w-3.5 h-3.5" />
           </div>
         )}
 
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+          className="p-1 rounded text-[#7d8191] hover:text-[#dadde6] hover:bg-[#1c1d24] transition-colors"
           title={isCollapsed ? '사이드바 펼치기' : '사이드바 접기'}
         >
-          {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
         </button>
       </div>
 
       {/* Navigation List */}
-      <div className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
+      <div className="flex-1 py-3 px-2 space-y-1">
         {!isCollapsed && (
-          <div className="px-2 mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-            생성 모드 선택
+          <div className="px-2 pb-1.5 text-[10px] font-medium tracking-wider text-[#7d8191] uppercase">
+            모드
           </div>
         )}
 
@@ -78,61 +68,46 @@ export const Sidebar = ({
             <button
               key={item.id}
               onClick={() => setActiveMode(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all ${
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left transition-colors text-xs ${
                 isActive
-                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-medium'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                  ? 'bg-[#232530] text-[#edf0f7] font-medium border border-[#333646] shadow-sm'
+                  : 'text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1c1d24]'
               }`}
               title={isCollapsed ? item.label : undefined}
             >
-              <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-zinc-400'}`} />
+              <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-[#edf0f7]' : 'text-[#8e92a2]'}`} />
               {!isCollapsed && (
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold truncate leading-tight">
-                    {item.label}
-                  </div>
-                  <div className={`text-[10px] truncate mt-0.5 ${isActive ? 'text-blue-100' : 'text-zinc-400'}`}>
-                    {item.desc}
-                  </div>
-                </div>
+                <span className="truncate">{item.label}</span>
               )}
             </button>
           );
         })}
       </div>
 
-      {/* Footer Area: Auto-save status & Reset */}
-      <div className="p-3 border-t border-[#27272a] space-y-2 bg-[#0d0d10]">
-        {/* Auto-saved Indicator */}
+      {/* Footer Area */}
+      <div className="p-2.5 border-t border-[#282a35] space-y-1.5 bg-[#111215]">
+        {/* Subtle Auto-save indicator */}
         {!isCollapsed ? (
-          <div className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <div className="text-[11px] font-medium leading-none">
-              Auto-saved
-              <span className="text-[9px] text-emerald-400/70 block mt-0.5">
-                로컬 자동 저장 완료
-              </span>
-            </div>
+          <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] text-[#8e92a2] font-mono">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
+            <span>자동 저장됨</span>
           </div>
         ) : (
-          <div className="flex justify-center" title="Auto-saved: 로컬 자동 저장 완료">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
+          <div className="flex justify-center py-1" title="자동 저장됨">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           </div>
         )}
 
-        {/* Data Reset Button */}
+        {/* Reset Button */}
         <button
           onClick={onResetAll}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 text-xs transition-colors ${
+          className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-[#7d8191] hover:text-[#c2c5d2] hover:bg-[#1c1d24] text-xs transition-colors ${
             isCollapsed ? 'justify-center' : ''
           }`}
           title="데이터 전체 초기화"
         >
           <RotateCcw className="w-3.5 h-3.5 flex-shrink-0" />
-          {!isCollapsed && <span className="font-medium text-[11px]">데이터 전체 초기화</span>}
+          {!isCollapsed && <span className="text-[11px]">전체 초기화</span>}
         </button>
       </div>
     </aside>
