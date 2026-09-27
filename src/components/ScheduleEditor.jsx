@@ -11,6 +11,7 @@ import {
   normalizeScheduleData,
   getActiveSchedule,
 } from '../utils/scheduleLayout';
+import { hexToRgba } from '../utils/colorUtils';
 import {
   Plus,
   Trash2,
@@ -986,9 +987,11 @@ export const ScheduleEditor = ({
                         height: `${item.height}px`,
                         left: `calc(${item.leftPercent}% + 2px)`,
                         width: `calc(${item.widthPercent}% - 4px)`,
-                        borderLeft: `3.5px solid ${tag.dot}`,
+                        borderLeft: `4px solid ${tag.dot}`,
+                        backgroundColor: hexToRgba(tag.dot, 28),
+                        borderColor: hexToRgba(tag.dot, 48),
                       }}
-                      className={`absolute rounded bg-[#242633] hover:bg-[#2b2e3e] border border-[#353849] hover:border-[#4c5067] p-1.5 flex flex-col justify-between text-left transition-shadow shadow-sm cursor-pointer pointer-events-auto overflow-hidden group/item select-none ${
+                      className={`absolute rounded p-1.5 flex flex-col justify-between text-left transition-all border shadow-xs cursor-pointer pointer-events-auto overflow-hidden group/item select-none hover:brightness-110 ${
                         isBeingResized ? 'ring-2 ring-[#5ea881] shadow-2xl z-30' : ''
                       }`}
                       title={`${group.title} (${displayStart} ~ ${displayEnd})\n클릭: 수정 / 모서리 드래그: 시간 및 요일 범위 조절`}
@@ -1012,18 +1015,11 @@ export const ScheduleEditor = ({
                       </div>
 
                       <div className="min-w-0 pointer-events-none px-1">
-                        {/* Event Header: Time & Multi-day Tag + Quick X Delete Button */}
-                        <div className="flex items-center justify-between font-mono text-[#8e92a2] text-[10px] leading-tight">
-                          <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate">
-                              {displayStart}~{displayEnd}
-                            </span>
-                            {spanDays > 1 && (
-                              <span className="px-1 py-0.2 rounded bg-[#5ea881]/20 text-[#71cf9d] text-[9px] font-sans font-semibold">
-                                {DAYS_OF_WEEK[item.startDayIdx].short}~{DAYS_OF_WEEK[item.endDayIdx].short} ({spanDays}일)
-                              </span>
-                            )}
-                          </div>
+                        {/* Event Header: Time & Quick X Delete Button */}
+                        <div className="flex items-center justify-between font-mono text-[10px] leading-tight">
+                          <span className="truncate font-semibold" style={{ color: tag.dot }}>
+                            {displayStart}~{displayEnd}
+                          </span>
 
                           <button
                             type="button"
@@ -1031,7 +1027,7 @@ export const ScheduleEditor = ({
                               e.stopPropagation();
                               handleDeleteGroup(group.itemIds);
                             }}
-                            className="w-4 h-4 rounded flex items-center justify-center text-[#7d8191] hover:text-rose-400 hover:bg-rose-500/20 transition-all flex-shrink-0 ml-1 pointer-events-auto"
+                            className="w-4 h-4 rounded flex items-center justify-center text-zinc-400 hover:text-rose-400 hover:bg-rose-500/20 transition-all flex-shrink-0 ml-1 pointer-events-auto"
                             title="일정 빠른 삭제 (X)"
                           >
                             <X className="w-3 h-3 stroke-[2.5]" />
@@ -1039,7 +1035,7 @@ export const ScheduleEditor = ({
                         </div>
 
                         {/* Event Title */}
-                        <div className="font-semibold text-[#dadde6] truncate text-xs mt-0.5 leading-snug">
+                        <div className="font-semibold text-zinc-100 truncate text-xs mt-0.5 leading-snug">
                           {group.title}
                         </div>
                       </div>

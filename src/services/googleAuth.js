@@ -71,11 +71,43 @@ export function clearAuthSession() {
   localStorage.removeItem(STORAGE_KEYS.TOKEN_EXPIRES);
 }
 
+export function getTokenExpiresAt() {
+  return Number(localStorage.getItem(STORAGE_KEYS.TOKEN_EXPIRES) || 0);
+}
+
+export function isTokenExpired(bufferSeconds = 60) {
+  const expiresAt = getTokenExpiresAt();
+  if (!expiresAt) return true;
+  return Date.now() >= expiresAt - bufferSeconds * 1000;
+}
+
+export function isTokenExpiringSoon(thresholdSeconds = 300) {
+  const expiresAt = getTokenExpiresAt();
+  if (!expiresAt) return true;
+  return Date.now() >= expiresAt - thresholdSeconds * 1000;
+}
+
 /**
  * Request Access Token using Google Identity Services (GIS)
+ * Supports silent refresh via prompt: '' (or empty prompt)
  */
-export function requestGoogleAccessToken(customClientId) {
-  const clientId = customClientId || getStoredClientId();
+export function requestGoogleAccessToken(options = {}) {
+  // Support both legacy signature requestGoogleAccessToken(customClientId) and new requestGoogleAccessToken({ customClientId, prompt })
+  let clientId;
+  let prompt = 'consent';
+
+  if (typeof options === 'string') {
+    clientId = options;
+  } else {
+    clientId = options.customClientId || getStoredClientId();
+    if (options.prompt !== undefined) {
+      prompt = options.prompt;
+    }
+  }
+
+  if (!clientId) {
+    clientId = getStoredClientId();
+  }
 
   return new Promise((resolve, reject) => {
     if (typeof window === 'undefined') {
@@ -155,7 +187,9 @@ export function requestGoogleAccessToken(customClientId) {
         },
       });
 
-      client.requestAccessToken({ prompt: 'consent' });
+      // If prompt is empty or null, GIS tries silent token refresh without consent screen
+      const requestOptions = prompt ? { prompt } : {};
+      client.requestAccessToken(requestOptions);
     } catch (err) {
       reject(err);
     }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { DAYS_OF_WEEK, COLOR_TAGS } from '../constants/defaults';
 import { parseTimeToMinutes } from '../utils/scheduleLayout';
+import { hexToRgba } from '../utils/colorUtils';
 import { X, Trash2, Check, Calendar, AlertCircle } from 'lucide-react';
 
 export const ScheduleModal = ({
@@ -311,24 +312,50 @@ export const ScheduleModal = ({
 
           {/* Color tag */}
           <div>
-            <label className="block text-[11px] font-medium text-[#8e92a2] mb-1">
-              라벨 색상
-            </label>
-            <div className="flex items-center gap-2 flex-wrap">
-              {COLOR_TAGS.map((c) => (
-                <button
-                  type="button"
-                  key={c.id}
-                  onClick={() => setTag(c.id)}
-                  className={`w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                    tag === c.id ? 'ring-2 ring-white scale-110' : 'opacity-60 hover:opacity-100'
-                  }`}
-                  style={{ backgroundColor: c.dot }}
-                  title={c.name}
-                >
-                  {tag === c.id && <Check className="w-2.5 h-2.5 text-[#141519] stroke-[3]" />}
-                </button>
-              ))}
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] font-medium text-zinc-400">
+                라벨 색상
+              </label>
+              {(() => {
+                const currentTag = COLOR_TAGS.find((c) => c.id === tag) || COLOR_TAGS[0];
+                return (
+                  <span
+                    className="px-2 py-0.5 rounded-md text-[10px] font-medium flex items-center gap-1.5 border"
+                    style={{
+                      backgroundColor: hexToRgba(currentTag.dot, 20),
+                      borderColor: hexToRgba(currentTag.dot, 40),
+                      color: currentTag.dot,
+                    }}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: currentTag.dot }}
+                    />
+                    <span>{currentTag.name}</span>
+                  </span>
+                );
+              })()}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap p-2 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+              {COLOR_TAGS.map((c) => {
+                const isSelected = tag === c.id;
+                return (
+                  <button
+                    type="button"
+                    key={c.id}
+                    onClick={() => setTag(c.id)}
+                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                      isSelected
+                        ? 'ring-2 ring-white scale-110 shadow-md'
+                        : 'opacity-50 hover:opacity-100 hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: c.dot }}
+                    title={c.name}
+                  >
+                    {isSelected && <Check className="w-3 h-3 text-zinc-950 stroke-[3]" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

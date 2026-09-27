@@ -6,6 +6,8 @@ import {
   getStoredToken,
   clearAuthSession,
   requestGoogleAccessToken,
+  isTokenExpired,
+  isTokenExpiringSoon,
 } from '../services/googleAuth';
 import {
   saveToGoogleDrive,
@@ -29,15 +31,7 @@ export const GoogleAuthProvider = ({ children }) => {
   );
 
   const savedTimerRef = useRef(null);
-
-  // Auto-sync token expiration check
-  useEffect(() => {
-    if (user && !token) {
-      // Token expired, reset user
-      setUser(null);
-      clearAuthSession();
-    }
-  }, [user, token]);
+  const refreshingPromiseRef = useRef(null);
 
   const updateClientId = useCallback((newId) => {
     saveStoredClientId(newId);
@@ -54,6 +48,81 @@ export const GoogleAuthProvider = ({ children }) => {
     setAuthModalReason('');
   }, []);
 
+  // Refresh Google access token (silent by default, or interactive if requested)
+  const refreshAccessToken = useCallback(
+    async (silent = true) => {
+      // De-duplicate concurrent refresh requests
+      if (refreshingPromiseRef.current) {
+        return refreshingPromiseRef.current;
+      }
+
+      const targetClientId = clientId || getStoredClientId();
+      if (!targetClientId) {
+        throw new Error('.env 파일의 GOOGLE_CLIENT_ID를 확인해주세요.');
+      }
+
+      refreshingPromiseRef.current = (async () => {
+        try {
+          const res = await requestGoogleAccessToken({
+            customClientId: targetClientId,
+            prompt: silent ? '' : 'consent',
+          });
+          setUser(res.user);
+          setToken(res.token);
+          return res.token;
+        } finally {
+          refreshingPromiseRef.current = null;
+        }
+      })();
+
+      return refreshingPromiseRef.current;
+    },
+    [clientId]
+  );
+
+  // Background Heartbeat: Check token expiration and auto-refresh before it expires
+  useEffect(() => {
+    if (!user) return;
+
+    const checkAndRefresh = async () => {
+      // If token expires within 5 minutes, auto-refresh in background
+      if (isTokenExpiringSoon(300)) {
+        try {
+          await refreshAccessToken(true);
+        } catch (err) {
+          console.warn('[GoogleAuth] Automatic background token refresh failed:', err);
+        }
+      }
+    };
+
+    // Run check immediately, then every 30 seconds
+    checkAndRefresh();
+    const interval = setInterval(checkAndRefresh, 30000);
+    return () => clearInterval(interval);
+  }, [user, refreshAccessToken]);
+
+  // Ensure we have a valid, non-expired token before any Drive API operation
+  const ensureValidToken = useCallback(async () => {
+    // 1. Current token is still valid (more than 60s remaining)
+    if (token && !isTokenExpired(60)) {
+      return token;
+    }
+
+    // 2. Token expired or not present, but user was logged in -> Auto refresh!
+    if (user) {
+      try {
+        const refreshedToken = await refreshAccessToken(true);
+        if (refreshedToken) return refreshedToken;
+      } catch (err) {
+        console.warn('[GoogleAuth] Silent token renewal failed:', err);
+      }
+    }
+
+    // 3. If silent refresh fails or no user session, open login modal
+    openAuthModal('save');
+    throw new Error('구글 로그인이 필요하거나 세션이 만료되었습니다.');
+  }, [token, user, refreshAccessToken, openAuthModal]);
+
   const handleGoogleLogin = useCallback(
     async (overrideClientId) => {
       const targetClientId = overrideClientId || clientId || getStoredClientId();
@@ -61,7 +130,10 @@ export const GoogleAuthProvider = ({ children }) => {
         throw new Error('.env 파일의 GOOGLE_CLIENT_ID를 확인해주세요.');
       }
 
-      const res = await requestGoogleAccessToken(targetClientId);
+      const res = await requestGoogleAccessToken({
+        customClientId: targetClientId,
+        prompt: 'consent',
+      });
       setUser(res.user);
       setToken(res.token);
       updateClientId(targetClientId);
@@ -78,18 +150,34 @@ export const GoogleAuthProvider = ({ children }) => {
     setSyncStatus('idle');
   }, []);
 
-  // Save to Google Drive inside 'deskcanvas' folder
+  // Save to Google Drive inside 'deskcanvas' folder with auto-token validation and 401 retry
   const saveToDrive = useCallback(
     async (data, isEmergencyUnload = false) => {
-      if (!user || !token) {
+      let activeToken;
+      try {
+        activeToken = await ensureValidToken();
+      } catch (err) {
         if (!isEmergencyUnload) openAuthModal('save');
-        throw new Error('구글 로그인이 필요합니다.');
+        throw err;
       }
 
       setIsSyncing(true);
       setSyncStatus('saving');
       try {
-        const result = await saveToGoogleDrive(data, token, isEmergencyUnload);
+        let result;
+        try {
+          result = await saveToGoogleDrive(data, activeToken, isEmergencyUnload);
+        } catch (err) {
+          // If 401 Unauthorized, automatically refresh token and retry once!
+          if (err.message && err.message.includes('401')) {
+            console.log('[GoogleAuth] 401 received during save, attempting auto token refresh & retry...');
+            const freshToken = await refreshAccessToken(true);
+            result = await saveToGoogleDrive(data, freshToken, isEmergencyUnload);
+          } else {
+            throw err;
+          }
+        }
+
         const formattedTime = new Date().toLocaleTimeString('ko-KR', {
           hour: '2-digit',
           minute: '2-digit',
@@ -107,39 +195,55 @@ export const GoogleAuthProvider = ({ children }) => {
       } catch (err) {
         setSyncStatus('error');
         if (err.message && (err.message.includes('401') || err.message.includes('토큰이 없습니다'))) {
-          handleLogout();
+          openAuthModal('save');
         }
         throw err;
       } finally {
         setIsSyncing(false);
       }
     },
-    [user, token, openAuthModal, handleLogout]
+    [ensureValidToken, refreshAccessToken, openAuthModal]
   );
 
-  // Load from Google Drive inside 'deskcanvas' folder
+  // Load from Google Drive inside 'deskcanvas' folder with auto-token validation and 401 retry
   const loadFromDrive = useCallback(async () => {
-    if (!user || !token) {
+    let activeToken;
+    try {
+      activeToken = await ensureValidToken();
+    } catch (err) {
       openAuthModal('load');
-      throw new Error('구글 로그인이 필요합니다.');
+      throw err;
     }
 
     setIsSyncing(true);
     setSyncStatus('saving');
     try {
-      const data = await loadFromGoogleDrive(token);
+      let data;
+      try {
+        data = await loadFromGoogleDrive(activeToken);
+      } catch (err) {
+        // If 401 Unauthorized, automatically refresh token and retry once!
+        if (err.message && err.message.includes('401')) {
+          console.log('[GoogleAuth] 401 received during load, attempting auto token refresh & retry...');
+          const freshToken = await refreshAccessToken(true);
+          data = await loadFromGoogleDrive(freshToken);
+        } else {
+          throw err;
+        }
+      }
+
       setSyncStatus('idle');
       return data;
     } catch (err) {
       setSyncStatus('error');
       if (err.message && (err.message.includes('401') || err.message.includes('토큰이 없습니다'))) {
-        handleLogout();
+        openAuthModal('load');
       }
       throw err;
     } finally {
       setIsSyncing(false);
     }
-  }, [user, token, openAuthModal, handleLogout]);
+  }, [ensureValidToken, refreshAccessToken, openAuthModal]);
 
   const value = {
     user,
@@ -152,6 +256,8 @@ export const GoogleAuthProvider = ({ children }) => {
     openAuthModal,
     closeAuthModal,
     loginWithGoogle: handleGoogleLogin,
+    refreshAccessToken,
+    ensureValidToken,
     logout: handleLogout,
     isSyncing,
     syncStatus,

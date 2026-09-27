@@ -473,29 +473,28 @@ export const CanvasWallpaperContent = ({
                             return (
                               <div
                                 key={event.id}
-                                className="rounded-md p-2 transition-all relative overflow-hidden flex-shrink-0 border flex flex-col justify-between shadow-sm"
+                                className="rounded-md p-2 transition-all relative overflow-hidden flex-shrink-0 border flex flex-col justify-between shadow-xs"
                                 style={{
-                                  borderLeft: `2.5px solid ${tag.dot}`,
+                                  borderLeft: `${Math.max(3, Math.round(3.5 * baseScale))}px solid ${tag.dot}`,
                                   minHeight: `${Math.round(Math.max(46, 38 + (durHours - 1) * 24) * baseScale)}px`,
                                   backgroundColor: isCardDark
-                                    ? hexToRgba('#242633', scheduleEventOpacity)
-                                    : hexToRgba('#ffffff', scheduleEventOpacity),
-                                  borderColor: isCardDark
-                                    ? hexToRgba('#353849', Math.max(15, scheduleEventOpacity))
-                                    : hexToRgba('#e0e3eb', Math.max(15, scheduleEventOpacity)),
+                                    ? hexToRgba(tag.dot, Math.max(18, Math.round(scheduleEventOpacity * 0.22)))
+                                    : hexToRgba(tag.dot, Math.max(12, Math.round(scheduleEventOpacity * 0.15))),
+                                  borderColor: hexToRgba(tag.dot, isCardDark ? 0.35 : 0.25),
                                 }}
                               >
                                 <div
-                                  className={`flex items-center justify-between font-mono mb-0.5 ${
-                                    isCardDark ? 'text-[#9ca1b2]' : 'text-[#5f6575]'
-                                  }`}
-                                  style={{ fontSize: `${Math.max(9, Math.round(10.5 * baseScale))}px` }}
+                                  className="flex items-center justify-between font-mono mb-0.5"
+                                  style={{
+                                    fontSize: `${Math.max(9, Math.round(10.5 * baseScale))}px`,
+                                    color: tag.dot,
+                                  }}
                                 >
-                                  <span>{event.start} ~ {event.end}</span>
+                                  <span className="font-semibold">{event.start} ~ {event.end}</span>
                                 </div>
                                 <div
                                   className={`font-medium leading-snug line-clamp-2 ${
-                                    isCardDark ? 'text-[#e8eaf0]' : 'text-[#282b33]'
+                                    isCardDark ? 'text-[#f0f2f8]' : 'text-[#1e2025]'
                                   }`}
                                   style={{ fontSize: `${Math.max(11, Math.round(12 * baseScale))}px` }}
                                 >
@@ -504,7 +503,7 @@ export const CanvasWallpaperContent = ({
                                 {event.note && (
                                   <div
                                     className={`mt-0.5 line-clamp-1 ${
-                                      isCardDark ? 'text-[#888d9e]' : 'text-[#6e7484]'
+                                      isCardDark ? 'text-zinc-400' : 'text-zinc-600'
                                     }`}
                                     style={{ fontSize: `${Math.max(8.5, Math.round(9.5 * baseScale))}px` }}
                                   >
@@ -585,41 +584,32 @@ export const CanvasWallpaperContent = ({
                               height: `${item.heightPercent}%`,
                               left: `calc(${item.leftPercent}% + 2px)`,
                               width: `calc(${item.widthPercent}% - 4px)`,
-                              borderLeft: `${Math.max(2.5, Math.round(3 * baseScale))}px solid ${tag.dot}`,
+                              borderLeft: `${Math.max(3, Math.round(3.5 * baseScale))}px solid ${tag.dot}`,
                               backgroundColor: isCardDark
-                                ? hexToRgba('#242633', scheduleEventOpacity)
-                                : hexToRgba('#ffffff', scheduleEventOpacity),
-                              borderColor: isCardDark
-                                ? hexToRgba('#353849', Math.max(15, scheduleEventOpacity))
-                                : hexToRgba('#e0e3eb', Math.max(15, scheduleEventOpacity)),
+                                ? hexToRgba(tag.dot, Math.max(18, Math.round(scheduleEventOpacity * 0.22)))
+                                : hexToRgba(tag.dot, Math.max(12, Math.round(scheduleEventOpacity * 0.15))),
+                              borderColor: hexToRgba(tag.dot, isCardDark ? 0.35 : 0.25),
                             }}
-                            className="absolute rounded p-1.5 flex flex-col justify-between transition-all overflow-hidden border shadow-sm"
+                            className="absolute rounded p-1.5 flex flex-col justify-between transition-all overflow-hidden border shadow-xs"
                           >
                             <div className="min-w-0">
-                              {/* Time slot & Span Badge */}
-                              <div className="flex items-center gap-1.5 leading-none">
+                              {/* Time slot */}
+                              <div className="flex items-center gap-1.5 leading-none font-mono">
                                 <span
-                                  className={`font-mono tracking-tight ${
-                                    isCardDark ? 'text-[#9ca1b2]' : 'text-[#5f6575]'
-                                  }`}
-                                  style={{ fontSize: `${Math.max(8, Math.round(9 * baseScale))}px` }}
+                                  className="font-semibold tracking-tight"
+                                  style={{
+                                    fontSize: `${Math.max(8, Math.round(9 * baseScale))}px`,
+                                    color: tag.dot,
+                                  }}
                                 >
                                   {group.start}~{group.end}
                                 </span>
-                                {item.spanDays > 1 && (
-                                  <span
-                                    className="px-1 py-0.2 rounded bg-[#5ea881]/20 text-[#71cf9d] font-sans font-semibold tracking-normal"
-                                    style={{ fontSize: `${Math.max(7.5, Math.round(8 * baseScale))}px` }}
-                                  >
-                                    {DAYS_OF_WEEK[group.startDayIdx].short}~{DAYS_OF_WEEK[group.endDayIdx].short} ({item.spanDays}일)
-                                  </span>
-                                )}
                               </div>
 
                               {/* Title */}
                               <div
                                 className={`font-medium leading-tight truncate mt-0.5 ${
-                                  isCardDark ? 'text-[#edf0f7]' : 'text-[#282b33]'
+                                  isCardDark ? 'text-[#f0f2f8]' : 'text-[#1e2025]'
                                 }`}
                                 style={{ fontSize: `${Math.max(9.5, Math.round(11 * baseScale))}px` }}
                               >
@@ -631,7 +621,7 @@ export const CanvasWallpaperContent = ({
                             {group.note && item.heightPercent >= 8 && (
                               <div
                                 className={`truncate opacity-80 leading-none mt-auto pt-0.5 ${
-                                  isCardDark ? 'text-[#888d9e]' : 'text-[#6e7484]'
+                                  isCardDark ? 'text-zinc-400' : 'text-zinc-600'
                                 }`}
                                 style={{ fontSize: `${Math.max(7.5, Math.round(8.5 * baseScale))}px` }}
                               >

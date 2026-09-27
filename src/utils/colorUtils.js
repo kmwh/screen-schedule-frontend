@@ -8,8 +8,14 @@ export function isValidHex(hex) {
 }
 
 export function hexToRgba(hex, opacity = 100) {
+  // Support both 0~1 float scale (e.g. 0.25) and 0~100 percentage scale (e.g. 25)
+  const a =
+    typeof opacity === 'number' && opacity > 0 && opacity <= 1
+      ? Number(opacity.toFixed(3))
+      : Math.min(1, Math.max(0, (Number(opacity) || 0) / 100));
+
   if (!hex || typeof hex !== 'string') {
-    return `rgba(27, 38, 33, ${Math.min(1, Math.max(0, opacity / 100))})`;
+    return `rgba(27, 38, 33, ${a})`;
   }
 
   let clean = hex.replace('#', '').trim();
@@ -21,13 +27,12 @@ export function hexToRgba(hex, opacity = 100) {
   }
 
   if (clean.length !== 6) {
-    return `rgba(27, 38, 33, ${Math.min(1, Math.max(0, opacity / 100))})`;
+    return `rgba(27, 38, 33, ${a})`;
   }
 
   const r = parseInt(clean.substring(0, 2), 16) || 0;
   const g = parseInt(clean.substring(2, 4), 16) || 0;
   const b = parseInt(clean.substring(4, 6), 16) || 0;
-  const a = Math.min(1, Math.max(0, opacity / 100));
 
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
