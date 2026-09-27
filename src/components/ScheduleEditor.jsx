@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { DAYS_OF_WEEK, COLOR_TAGS, DEFAULT_SCHEDULE_DATA } from '../constants/defaults';
+import { DAYS_OF_WEEK, COLOR_TAGS } from '../constants/defaults';
 import { ScheduleModal } from './ScheduleModal';
 import {
   DAY_INDEX,
@@ -8,12 +8,13 @@ import {
   formatMinutesToTime,
   groupConnectedEvents,
   layoutConnectedEvents,
+  normalizeScheduleData,
+  getActiveSchedule,
 } from '../utils/scheduleLayout';
 import {
   Plus,
   Trash2,
   Clock,
-  Sparkles,
   X,
   MoveHorizontal,
   MoveVertical,
@@ -21,6 +22,9 @@ import {
   CloudDownload,
   Lock,
   Loader2,
+  Calendar,
+  Edit2,
+  Copy,
 } from 'lucide-react';
 import { useGoogleAuth } from '../context/GoogleAuthContext';
 
@@ -40,6 +44,36 @@ export const ScheduleEditor = ({
   const [modalStart, setModalStart] = useState('09:00');
   const [modalEnd, setModalEnd] = useState('10:00');
 
+  // Multi-schedule management state & modals
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newScheduleName, setNewScheduleName] = useState('');
+  const [copyCurrentEvents, setCopyCurrentEvents] = useState(false);
+  const [renameModalData, setRenameModalData] = useState({
+    isOpen: false,
+    scheduleId: null,
+    name: '',
+  });
+
+  const createInputRef = useRef(null);
+  const renameInputRef = useRef(null);
+
+  useEffect(() => {
+    if (createModalOpen) {
+      setTimeout(() => {
+        createInputRef.current?.focus();
+      }, 50);
+    }
+  }, [createModalOpen]);
+
+  useEffect(() => {
+    if (renameModalData.isOpen) {
+      setTimeout(() => {
+        renameInputRef.current?.focus();
+        renameInputRef.current?.select();
+      }, 50);
+    }
+  }, [renameModalData.isOpen]);
+
   // Mouse drag-resize state (supports 'bottom', 'top', 'left', 'right')
   const [resizing, setResizing] = useState(null);
 
@@ -50,8 +84,13 @@ export const ScheduleEditor = ({
   const isActualDragRef = useRef(false);
   const justFinishedDraggingRef = useRef(false);
 
-  const startHour = Math.min(Math.max(0, scheduleData.startHour ?? 9), 23);
-  const endHour = Math.min(Math.max(startHour + 1, scheduleData.endHour ?? 22), 24);
+  const normalized = normalizeScheduleData(scheduleData);
+  const schedules = normalized.schedules;
+  const activeScheduleId = normalized.activeScheduleId;
+  const activeSchedule = getActiveSchedule(normalized);
+
+  const startHour = Math.min(Math.max(0, activeSchedule.startHour ?? 9), 23);
+  const endHour = Math.min(Math.max(startHour + 1, activeSchedule.endHour ?? 22), 24);
 
   const hours = [];
   for (let h = startHour; h < endHour; h++) {
@@ -59,6 +98,148 @@ export const ScheduleEditor = ({
   }
 
   const totalHeight = (endHour - startHour) * HOUR_HEIGHT;
+
+  const updateActiveSchedule = (updater) => {
+    setScheduleData((prev) => {
+      const norm = normalizeScheduleData(prev);
+      const newSchedules = norm.schedules.map((s) => {
+        if (s.id === norm.activeScheduleId) {
+          const patch = typeof updater === 'function' ? updater(s) : updater;
+          return { ...s, ...patch, updatedAt: Date.now() };
+        }
+        return s;
+      });
+      return {
+        ...norm,
+        schedules: newSchedules,
+      };
+    });
+  };
+
+  const handleSelectSchedule = (id) => {
+    setScheduleData((prev) => {
+      const norm = normalizeScheduleData(prev);
+      return {
+        ...norm,
+        activeScheduleId: id,
+      };
+    });
+  };
+
+  const openCreateModal = () => {
+    setNewScheduleName(`스케줄 ${schedules.length + 1}`);
+    setCopyCurrentEvents(false);
+    setCreateModalOpen(true);
+  };
+
+  const handleCreateSchedule = (e) => {
+    e?.preventDefault();
+    const title = newScheduleName.trim() || `스케줄 ${schedules.length + 1}`;
+    const newId = `sch-${Date.now()}`;
+    const newSchedule = {
+      id: newId,
+      name: title,
+      startHour: copyCurrentEvents ? activeSchedule.startHour : 9,
+      endHour: copyCurrentEvents ? activeSchedule.endHour : 22,
+      items: copyCurrentEvents
+        ? (activeSchedule.items || []).map((it) => ({
+            ...it,
+            id: `sch-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+          }))
+        : [],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+
+    setScheduleData((prev) => {
+      const norm = normalizeScheduleData(prev);
+      return {
+        ...norm,
+        activeScheduleId: newId,
+        schedules: [...norm.schedules, newSchedule],
+      };
+    });
+    setCreateModalOpen(false);
+    setNewScheduleName('');
+  };
+
+  const handleDuplicateSchedule = (scheduleId) => {
+    const target = schedules.find((s) => s.id === scheduleId) || activeSchedule;
+    const newId = `sch-${Date.now()}`;
+    const duplicated = {
+      id: newId,
+      name: `${target.name} (복사본)`,
+      startHour: target.startHour,
+      endHour: target.endHour,
+      items: (target.items || []).map((it) => ({
+        ...it,
+        id: `sch-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+      })),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+
+    setScheduleData((prev) => {
+      const norm = normalizeScheduleData(prev);
+      const targetIndex = norm.schedules.findIndex((s) => s.id === scheduleId);
+      const newSchedules = [...norm.schedules];
+      newSchedules.splice(targetIndex + 1, 0, duplicated);
+      return {
+        ...norm,
+        activeScheduleId: newId,
+        schedules: newSchedules,
+      };
+    });
+  };
+
+  const openRenameModal = (sch) => {
+    setRenameModalData({
+      isOpen: true,
+      scheduleId: sch.id,
+      name: sch.name,
+    });
+  };
+
+  const handleRenameSubmit = (e) => {
+    e?.preventDefault();
+    if (!renameModalData.name.trim()) return;
+    setScheduleData((prev) => {
+      const norm = normalizeScheduleData(prev);
+      return {
+        ...norm,
+        schedules: norm.schedules.map((s) =>
+          s.id === renameModalData.scheduleId
+            ? { ...s, name: renameModalData.name.trim(), updatedAt: Date.now() }
+            : s
+        ),
+      };
+    });
+    setRenameModalData({ isOpen: false, scheduleId: null, name: '' });
+  };
+
+  const handleDeleteSchedule = (scheduleId) => {
+    if (schedules.length <= 1) {
+      alert('최소 1개의 스케줄이 유지되어야 합니다.');
+      return;
+    }
+    const target = schedules.find((s) => s.id === scheduleId);
+    if (!window.confirm(`'${target?.name || '선택한'}' 스케줄을 삭제하시겠습니까?`)) {
+      return;
+    }
+    setScheduleData((prev) => {
+      const norm = normalizeScheduleData(prev);
+      const remaining = norm.schedules.filter((s) => s.id !== scheduleId);
+      const nextActiveId =
+        norm.activeScheduleId === scheduleId
+          ? remaining[0]?.id || 'default'
+          : norm.activeScheduleId;
+      return {
+        ...norm,
+        activeScheduleId: nextActiveId,
+        schedules: remaining,
+      };
+    });
+  };
 
   // Handle live resizing in 4 directions (vertical start/end & horizontal day span)
   useEffect(() => {
@@ -93,7 +274,7 @@ export const ScheduleEditor = ({
           const targetDay = Math.min(6, Math.max(resizing.initialStartDayIdx, mouseColIdx));
 
           let canExpand = true;
-          const otherItems = (scheduleData.items || []).filter(
+          const otherItems = (activeSchedule.items || []).filter(
             (item) => !(resizing.group.itemIds || [resizing.group.id]).includes(item.id)
           );
           for (let d = resizing.initialStartDayIdx; d <= targetDay; d++) {
@@ -120,7 +301,7 @@ export const ScheduleEditor = ({
           const targetDay = Math.max(0, Math.min(resizing.initialEndDayIdx, mouseColIdx));
 
           let canExpand = true;
-          const otherItems = (scheduleData.items || []).filter(
+          const otherItems = (activeSchedule.items || []).filter(
             (item) => !(resizing.group.itemIds || [resizing.group.id]).includes(item.id)
           );
           for (let d = targetDay; d <= resizing.initialEndDayIdx; d++) {
@@ -163,8 +344,8 @@ export const ScheduleEditor = ({
         }
 
         // Directly apply changes without any confirmation modal!
-        setScheduleData((prev) => {
-          const oldItems = prev.items || [];
+        updateActiveSchedule((cur) => {
+          const oldItems = cur.items || [];
           const originalIds = resizing.group.itemIds || [resizing.group.id];
           const filtered = oldItems.filter(
             (item) => !originalIds.includes(item.id)
@@ -183,7 +364,6 @@ export const ScheduleEditor = ({
           }));
 
           return {
-            ...prev,
             items: [...filtered, ...replacementItems],
           };
         });
@@ -198,7 +378,7 @@ export const ScheduleEditor = ({
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [resizing, setScheduleData, scheduleData.items]);
+  }, [resizing, setScheduleData, activeSchedule.items]);
 
   // Handle drag-to-create on empty column space
   useEffect(() => {
@@ -274,7 +454,7 @@ export const ScheduleEditor = ({
     // Boundary constraints across all days this group occupies
     const startDay = group.startDayIdx;
     const endDay = group.endDayIdx;
-    const otherItems = (scheduleData.items || []).filter(
+    const otherItems = (activeSchedule.items || []).filter(
       (item) => !(group.itemIds || [group.id]).includes(item.id)
     );
 
@@ -393,59 +573,46 @@ export const ScheduleEditor = ({
 
   const handleSaveItem = (itemOrItems, originalIds = []) => {
     const list = Array.isArray(itemOrItems) ? itemOrItems : [itemOrItems];
-    let newItems = [...(scheduleData.items || [])];
-
-    // If originalIds was provided (e.g. editing a connected group), remove all original items first
-    if (originalIds && originalIds.length > 0) {
-      newItems = newItems.filter((i) => !originalIds.includes(i.id));
-    }
-
-    list.forEach((item) => {
-      const existingIndex = newItems.findIndex((i) => i.id === item.id);
-      if (existingIndex >= 0) {
-        newItems[existingIndex] = item;
-      } else {
-        newItems.push(item);
+    updateActiveSchedule((cur) => {
+      let newItems = [...(cur.items || [])];
+      if (originalIds && originalIds.length > 0) {
+        newItems = newItems.filter((i) => !originalIds.includes(i.id));
       }
-    });
-
-    setScheduleData({
-      ...scheduleData,
-      items: newItems,
+      list.forEach((item) => {
+        const existingIndex = newItems.findIndex((i) => i.id === item.id);
+        if (existingIndex >= 0) {
+          newItems[existingIndex] = item;
+        } else {
+          newItems.push(item);
+        }
+      });
+      return { items: newItems };
     });
   };
 
   const handleDeleteGroup = (itemIds) => {
-    setScheduleData({
-      ...scheduleData,
-      items: (scheduleData.items || []).filter((i) => !itemIds.includes(i.id)),
-    });
-  };
-
-  const handleLoadSample = () => {
-    setScheduleData(DEFAULT_SCHEDULE_DATA);
+    updateActiveSchedule((cur) => ({
+      items: (cur.items || []).filter((i) => !itemIds.includes(i.id)),
+    }));
   };
 
   const handleClearAll = () => {
-    if (window.confirm('등록된 모든 일정을 삭제하시겠습니까?')) {
-      setScheduleData({
-        ...scheduleData,
-        items: [],
-      });
+    if (window.confirm(`'${activeSchedule.name}' 스케줄의 모든 일정을 삭제하시겠습니까?`)) {
+      updateActiveSchedule({ items: [] });
     }
   };
 
   const handleStartHourChange = (newStart) => {
     const val = parseInt(newStart, 10);
     if (val < endHour) {
-      setScheduleData({ ...scheduleData, startHour: val });
+      updateActiveSchedule({ startHour: val });
     }
   };
 
   const handleEndHourChange = (newEnd) => {
     const val = parseInt(newEnd, 10);
     if (val > startHour) {
-      setScheduleData({ ...scheduleData, endHour: val });
+      updateActiveSchedule({ endHour: val });
     }
   };
 
@@ -454,7 +621,7 @@ export const ScheduleEditor = ({
   };
 
   // Group identical schedules across consecutive days into wide connected events
-  const connectedGroups = groupConnectedEvents(scheduleData.items || []);
+  const connectedGroups = groupConnectedEvents(activeSchedule.items || []);
   const layoutItems = layoutConnectedEvents(
     connectedGroups,
     startHour,
@@ -473,7 +640,96 @@ export const ScheduleEditor = ({
           : ''
       }`}
     >
-      {/* Action Toolbar */}
+      {/* 1. Schedule Switcher & Multi-schedule Tabs Row */}
+      <div className="px-5 py-2.5 border-b border-[#252835] bg-[#14151a] flex items-center justify-between gap-3 overflow-x-auto scrollbar-thin">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#8e92a2] mr-1 flex-shrink-0 select-none">
+            <Calendar className="w-3.5 h-3.5 text-[#5ea881]" />
+            <span>스케줄:</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {schedules.map((sch) => {
+              const isActive = sch.id === activeScheduleId;
+              const count = (sch.items || []).length;
+              return (
+                <div
+                  key={sch.id}
+                  onClick={() => handleSelectSchedule(sch.id)}
+                  className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border select-none ${
+                    isActive
+                      ? 'bg-[#222533] text-white border-[#5ea881]/80 shadow-xs ring-1 ring-[#5ea881]/30'
+                      : 'bg-[#181a22] text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1f212c] border-[#292b38]'
+                  }`}
+                  title={`'${sch.name}' 스케줄 선택 (일정 ${count}개)`}
+                >
+                  {isActive && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#5ea881] flex-shrink-0 animate-pulse" />
+                  )}
+                  <span className="truncate max-w-[130px]">{sch.name}</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono flex-shrink-0 ${
+                      isActive
+                        ? 'bg-[#5ea881]/20 text-[#71cf9d]'
+                        : 'bg-[#262835] text-[#7d8191]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+
+                  {/* Actions for Active Schedule */}
+                  {isActive && (
+                    <div
+                      className="flex items-center gap-0.5 ml-1 pl-1 border-l border-white/10"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openRenameModal(sch)}
+                        className="p-1 rounded hover:bg-white/10 text-[#8e92a2] hover:text-white transition-colors"
+                        title="스케줄 이름 변경"
+                      >
+                        <Edit2 className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicateSchedule(sch.id)}
+                        className="p-1 rounded hover:bg-white/10 text-[#8e92a2] hover:text-white transition-colors"
+                        title="스케줄 복제"
+                      >
+                        <Copy className="w-3 h-3" />
+                      </button>
+                      {schedules.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSchedule(sch.id)}
+                          className="p-1 rounded hover:bg-rose-500/20 text-[#8e92a2] hover:text-rose-400 transition-colors"
+                          title="스케줄 삭제"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* + 새 스케줄 생성 버튼 */}
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#181a24] hover:bg-[#202330] text-[#71cf9d] hover:text-[#8ee6b4] text-xs font-medium border border-dashed border-[#5ea881]/40 hover:border-[#5ea881] transition-all cursor-pointer shadow-xs active:scale-[0.98]"
+              title="새로운 스케줄 생성"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>새 스케줄</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Action Toolbar */}
       <div className="px-5 py-3 border-b border-[#282a35] bg-[#141519] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
@@ -489,15 +745,6 @@ export const ScheduleEditor = ({
           >
             <Plus className="w-3.5 h-3.5" />
             <span>일정 추가</span>
-          </button>
-
-          <button
-            onClick={handleLoadSample}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[#8e92a2] hover:text-[#dadde6] hover:bg-[#1c1d24] text-xs transition-colors border border-[#292b36]"
-            title="기본 샘플 데이터 불러오기"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#8e92a2]" />
-            <span>샘플 불러오기</span>
           </button>
 
           <button
@@ -599,7 +846,7 @@ export const ScheduleEditor = ({
           <div className="flex items-center gap-1 font-sans">
             <button
               type="button"
-              onClick={() => setScheduleData({ ...scheduleData, startHour: 0, endHour: 24 })}
+              onClick={() => updateActiveSchedule({ startHour: 0, endHour: 24 })}
               className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors ${
                 startHour === 0 && endHour === 24
                   ? 'bg-[#282a35] border-[#5ea881] text-[#71cf9d]'
@@ -611,7 +858,7 @@ export const ScheduleEditor = ({
             </button>
             <button
               type="button"
-              onClick={() => setScheduleData({ ...scheduleData, startHour: 9, endHour: 22 })}
+              onClick={() => updateActiveSchedule({ startHour: 9, endHour: 22 })}
               className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors ${
                 startHour === 9 && endHour === 22
                   ? 'bg-[#282a35] border-[#5ea881] text-[#71cf9d]'
@@ -624,7 +871,7 @@ export const ScheduleEditor = ({
           </div>
 
           <span className="text-[#3b3e4c] ml-1">|</span>
-          <span className="text-[#6e7281] ml-1">총 {(scheduleData.items || []).length}개</span>
+          <span className="text-[#6e7281] ml-1">총 {(activeSchedule.items || []).length}개</span>
         </div>
       </div>
 
@@ -847,8 +1094,144 @@ export const ScheduleEditor = ({
         defaultHour={modalHour}
         defaultStart={modalStart}
         defaultEnd={modalEnd}
-        existingItems={scheduleData.items || []}
+        existingItems={activeSchedule.items || []}
       />
+
+      {/* Create Schedule Modal */}
+      {createModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setCreateModalOpen(false)}
+        >
+          <div
+            className="bg-[#1e2029] border border-[#2e3142] rounded-xl shadow-2xl w-full max-w-md p-5 select-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#2a2d3c]">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-[#5ea881]" />
+                <h3 className="text-sm font-semibold text-[#dadde6]">새 스케줄 생성</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                className="text-[#7d8191] hover:text-[#dadde6] p-1 rounded hover:bg-[#282a38] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateSchedule} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-[#9ca1b0] mb-1.5">
+                  스케줄 이름
+                </label>
+                <input
+                  type="text"
+                  ref={createInputRef}
+                  value={newScheduleName}
+                  onChange={(e) => setNewScheduleName(e.target.value)}
+                  placeholder="예: 2학기 시간표, 운동 루틴, 시험 기간 등"
+                  maxLength={40}
+                  className="w-full bg-[#16171e] border border-[#2d3040] focus:border-[#5ea881] rounded-lg px-3 py-2 text-xs text-[#dadde6] placeholder-[#5a5e70] focus:outline-none transition-colors"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-lg bg-[#16171e] border border-[#292c3a] cursor-pointer hover:bg-[#1b1d26] transition-colors">
+                <input
+                  type="checkbox"
+                  checked={copyCurrentEvents}
+                  onChange={(e) => setCopyCurrentEvents(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 rounded accent-[#5ea881] bg-[#1a1b22] border-[#323647] cursor-pointer flex-shrink-0"
+                />
+                <div className="text-xs">
+                  <span className="text-[#dadde6] font-medium">현재 스케줄 일정 복사</span>
+                  <span className="text-[#7d8191] block text-[11px] mt-0.5 leading-relaxed">
+                    '{activeSchedule.name}'의 일정({(activeSchedule.items || []).length}개)과 시간 설정을 복사하여 생성합니다.
+                  </span>
+                </div>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2a2d3c]">
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#252834] hover:bg-[#2d3040] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-colors cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-[#5ea881] hover:bg-[#68b88f] text-[#121316] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                >
+                  생성하기
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Rename Schedule Modal */}
+      {renameModalData.isOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setRenameModalData({ isOpen: false, scheduleId: null, name: '' })}
+        >
+          <div
+            className="bg-[#1e2029] border border-[#2e3142] rounded-xl shadow-2xl w-full max-w-sm p-5 select-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#2a2d3c]">
+              <div className="flex items-center gap-2">
+                <Edit2 className="w-4 h-4 text-[#5ea881]" />
+                <h3 className="text-sm font-semibold text-[#dadde6]">스케줄 이름 변경</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRenameModalData({ isOpen: false, scheduleId: null, name: '' })}
+                className="text-[#7d8191] hover:text-[#dadde6] p-1 rounded hover:bg-[#282a38] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRenameSubmit} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-[#9ca1b0] mb-1.5">
+                  새 이름
+                </label>
+                <input
+                  type="text"
+                  ref={renameInputRef}
+                  value={renameModalData.name}
+                  onChange={(e) =>
+                    setRenameModalData((prev) => ({ ...prev, name: e.target.value }))
+                  }
+                  maxLength={40}
+                  className="w-full bg-[#16171e] border border-[#2d3040] focus:border-[#5ea881] rounded-lg px-3 py-2 text-xs text-[#dadde6] focus:outline-none transition-colors"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2a2d3c]">
+                <button
+                  type="button"
+                  onClick={() => setRenameModalData({ isOpen: false, scheduleId: null, name: '' })}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#252834] hover:bg-[#2d3040] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-colors cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-[#5ea881] hover:bg-[#68b88f] text-[#121316] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                >
+                  변경 완료
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

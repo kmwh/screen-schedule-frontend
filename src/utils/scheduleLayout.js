@@ -272,3 +272,111 @@ export function layoutConnectedEvents(
     };
   });
 }
+
+/**
+ * Normalizes schedule data ensuring backward compatibility with single-schedule format
+ * and providing a valid multi-schedule data structure:
+ * { activeScheduleId: string, schedules: Array<Schedule> }
+ */
+export function normalizeScheduleData(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      activeScheduleId: 'default',
+      schedules: [
+        {
+          id: 'default',
+          name: '기본 스케줄',
+          startHour: 9,
+          endHour: 22,
+          items: [],
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+      ],
+    };
+  }
+
+  // Already in multi-schedule format
+  if (Array.isArray(raw.schedules) && raw.schedules.length > 0) {
+    const validSchedules = raw.schedules.map((s, idx) => ({
+      id: s.id || `sch-${Date.now()}-${idx}`,
+      name: (s.name && String(s.name).trim()) || `스케줄 ${idx + 1}`,
+      startHour: Math.min(Math.max(0, s.startHour ?? 9), 23),
+      endHour: Math.min(Math.max((s.startHour ?? 9) + 1, s.endHour ?? 22), 24),
+      items: Array.isArray(s.items) ? s.items : [],
+      createdAt: s.createdAt || Date.now(),
+      updatedAt: s.updatedAt || Date.now(),
+    }));
+
+    const activeId = validSchedules.some((s) => s.id === raw.activeScheduleId)
+      ? raw.activeScheduleId
+      : validSchedules[0].id;
+
+    return {
+      activeScheduleId: activeId,
+      schedules: validSchedules,
+    };
+  }
+
+  // Legacy single-schedule format: { startHour, endHour, items }
+  const legacyItems = Array.isArray(raw.items) ? raw.items : [];
+  const legacyStart = Math.min(Math.max(0, raw.startHour ?? 9), 23);
+  const legacyEnd = Math.min(Math.max(legacyStart + 1, raw.endHour ?? 22), 24);
+
+  return {
+    activeScheduleId: 'default',
+    schedules: [
+      {
+        id: 'default',
+        name: '기본 스케줄',
+        startHour: legacyStart,
+        endHour: legacyEnd,
+        items: legacyItems,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      },
+    ],
+  };
+}
+
+/**
+ * Returns the currently active schedule object { id, name, startHour, endHour, items, ... }
+ */
+export function getActiveSchedule(scheduleData) {
+  if (!scheduleData) {
+    return {
+      id: 'default',
+      name: '기본 스케줄',
+      startHour: 9,
+      endHour: 22,
+      items: [],
+    };
+  }
+
+  // If already a single schedule object (e.g. legacy or extracted active schedule)
+  if (!scheduleData.schedules && Array.isArray(scheduleData.items)) {
+    return {
+      id: scheduleData.id || 'default',
+      name: scheduleData.name || '기본 스케줄',
+      startHour: scheduleData.startHour ?? 9,
+      endHour: scheduleData.endHour ?? 22,
+      items: scheduleData.items,
+    };
+  }
+
+  const normalized = normalizeScheduleData(scheduleData);
+  const active = normalized.schedules.find(
+    (s) => s.id === normalized.activeScheduleId
+  );
+  return (
+    active ||
+    normalized.schedules[0] || {
+      id: 'default',
+      name: '기본 스케줄',
+      startHour: 9,
+      endHour: 22,
+      items: [],
+    }
+  );
+}
+

@@ -7,6 +7,7 @@ import {
   parseTimeToMinutes,
   formatMinutesToTime,
   groupConnectedEvents,
+  getActiveSchedule,
 } from '../utils/scheduleLayout';
 import { Check } from 'lucide-react';
 
@@ -298,16 +299,17 @@ export const CanvasWallpaperContent = ({
     ((isTitleActive && Boolean(wallpaperTitle?.trim())) ||
       (isSubtitleActive && Boolean(subtitle?.trim())));
 
-  // Calculate effective start and end hours for timeline alignment
-  const allEvents = scheduleData.items || [];
+  // Resolve active schedule for timeline & card rendering
+  const activeSchedule = getActiveSchedule(scheduleData);
+  const allEvents = activeSchedule.items || [];
   const startMins = allEvents.map((i) => parseTimeToMinutes(i.start, 9 * 60));
   const endMins = allEvents.map((i) => parseTimeToMinutes(i.end, 10 * 60));
 
   const minEventHour = startMins.length > 0 ? Math.floor(Math.min(...startMins) / 60) : 9;
   const maxEventHour = endMins.length > 0 ? Math.ceil(Math.max(...endMins) / 60) : 22;
 
-  const effectiveStartHour = Math.min(scheduleData.startHour ?? 9, minEventHour);
-  const effectiveEndHour = Math.max(scheduleData.endHour ?? 22, maxEventHour);
+  const effectiveStartHour = Math.min(activeSchedule.startHour ?? 9, minEventHour);
+  const effectiveEndHour = Math.max(activeSchedule.endHour ?? 22, maxEventHour);
 
   const timetableHours = [];
   for (let h = effectiveStartHour; h < effectiveEndHour; h++) {
@@ -317,7 +319,7 @@ export const CanvasWallpaperContent = ({
   const timeColWidth = Math.round(42 * baseScale);
 
   // Group multi-day connected events
-  const connectedGroups = groupConnectedEvents(scheduleData.items || []);
+  const connectedGroups = groupConnectedEvents(activeSchedule.items || []);
   const layoutTimelineItems = layoutConnectedTimelineEvents(
     connectedGroups,
     effectiveStartHour,
@@ -435,7 +437,7 @@ export const CanvasWallpaperContent = ({
                 /* Card Stack View: Chronologically sorted */
                 <div className="flex-1 min-h-0 grid grid-cols-7 gap-2 pt-2.5 overflow-hidden">
                   {DAYS_OF_WEEK.map((day) => {
-                    const dayEvents = (scheduleData.items || [])
+                    const dayEvents = (activeSchedule.items || [])
                       .filter((item) => item.day === day.key)
                       .sort(
                         (a, b) =>

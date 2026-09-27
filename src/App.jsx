@@ -20,6 +20,7 @@ import {
   saveToStorage,
   clearAllStorage,
 } from './utils/storage';
+import { normalizeScheduleData } from './utils/scheduleLayout';
 import { downloadWallpaperAsPng } from './utils/exportEngine';
 
 export function App() {
@@ -34,7 +35,7 @@ export function App() {
 
   // Core Data states
   const [scheduleData, setScheduleData] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.SCHEDULE, DEFAULT_SCHEDULE_DATA)
+    normalizeScheduleData(loadFromStorage(STORAGE_KEYS.SCHEDULE, DEFAULT_SCHEDULE_DATA))
   );
   const [todoData, setTodoData] = useState(() =>
     loadFromStorage(STORAGE_KEYS.TODO, DEFAULT_TODO_DATA)
@@ -125,7 +126,7 @@ export function App() {
       loadFromDrive()
         .then((data) => {
           if (data) {
-            if (data.scheduleData) setScheduleData(data.scheduleData);
+            if (data.scheduleData) setScheduleData(normalizeScheduleData(data.scheduleData));
             if (data.todoData) setTodoData(data.todoData);
             if (data.styleSettings) setStyleSettings(data.styleSettings);
           }
@@ -222,7 +223,7 @@ export function App() {
         return;
       }
 
-      if (data.scheduleData) setScheduleData(data.scheduleData);
+      if (data.scheduleData) setScheduleData(normalizeScheduleData(data.scheduleData));
       if (data.todoData) setTodoData(data.todoData);
       if (data.styleSettings) setStyleSettings(data.styleSettings);
 
