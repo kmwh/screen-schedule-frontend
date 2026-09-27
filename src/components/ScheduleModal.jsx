@@ -10,6 +10,8 @@ export const ScheduleModal = ({
   initialData,
   defaultDay = 'mon',
   defaultHour = 9,
+  defaultStart,
+  defaultEnd,
 }) => {
   const [selectedDays, setSelectedDays] = useState([defaultDay]);
   const [title, setTitle] = useState('');
@@ -28,15 +30,15 @@ export const ScheduleModal = ({
       setNote(initialData.note || '');
     } else {
       setSelectedDays([defaultDay]);
-      const startFormatted = `${String(defaultHour).padStart(2, '0')}:00`;
-      const endFormatted = `${String(Math.min(defaultHour + 1, 24)).padStart(2, '0')}:00`;
+      const startFormatted = defaultStart || `${String(defaultHour).padStart(2, '0')}:00`;
+      const endFormatted = defaultEnd || `${String(Math.min(defaultHour + 1, 24)).padStart(2, '0')}:00`;
       setStart(startFormatted);
       setEnd(endFormatted);
       setTitle('');
       setTag('blue');
       setNote('');
     }
-  }, [initialData, defaultDay, defaultHour, isOpen]);
+  }, [initialData, defaultDay, defaultHour, defaultStart, defaultEnd, isOpen]);
 
   if (!isOpen) return null;
 

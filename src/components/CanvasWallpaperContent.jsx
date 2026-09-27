@@ -3,6 +3,111 @@ import { DAYS_OF_WEEK, COLOR_TAGS, GRADIENT_PRESETS } from '../constants/default
 import { isDarkColor, hexToRgba } from '../utils/colorUtils';
 import { Check } from 'lucide-react';
 
+const parseTimeToMinutes = (timeStr, fallback = 0) => {
+  if (!timeStr || typeof timeStr !== 'string') return fallback;
+  const [h, m] = timeStr.split(':').map(Number);
+  const hour = isNaN(h) ? 0 : h;
+  const minute = isNaN(m) ? 0 : m;
+  return hour * 60 + minute;
+};
+
+// Layout day events with time-proportional top/height and side-by-side clustering for overlaps
+const layoutTimelineDayEvents = (events, startHour, endHour) => {
+  if (!events || events.length === 0) return [];
+
+  const minBoundary = startHour * 60;
+  const maxBoundary = endHour * 60;
+  const totalSpan = maxBoundary - minBoundary;
+
+  if (totalSpan <= 0) return [];
+
+  const parsed = events
+    .map((event) => {
+      const startM = parseTimeToMinutes(event.start, minBoundary);
+      const rawEndM = parseTimeToMinutes(event.end, minBoundary + 60);
+      const endM = Math.max(startM + 15, rawEndM);
+      return {
+        event,
+        startM,
+        endM,
+        duration: endM - startM,
+      };
+    })
+    .filter((item) => item.endM > minBoundary && item.startM < maxBoundary);
+
+  if (parsed.length === 0) return [];
+
+  // Sort strictly in chronological order by start time!
+  parsed.sort((a, b) => a.startM - b.startM || b.duration - a.duration);
+
+  // Group into overlapping clusters
+  const clusters = [];
+  let currentCluster = [];
+  let clusterEnd = -1;
+
+  parsed.forEach((item) => {
+    if (currentCluster.length === 0) {
+      currentCluster.push(item);
+      clusterEnd = item.endM;
+    } else if (item.startM < clusterEnd) {
+      currentCluster.push(item);
+      clusterEnd = Math.max(clusterEnd, item.endM);
+    } else {
+      clusters.push(currentCluster);
+      currentCluster = [item];
+      clusterEnd = item.endM;
+    }
+  });
+  if (currentCluster.length > 0) {
+    clusters.push(currentCluster);
+  }
+
+  const result = [];
+
+  clusters.forEach((cluster) => {
+    const colEnds = [];
+
+    cluster.forEach((item) => {
+      let colIdx = -1;
+      for (let i = 0; i < colEnds.length; i++) {
+        if (colEnds[i] <= item.startM) {
+          colIdx = i;
+          colEnds[i] = item.endM;
+          break;
+        }
+      }
+      if (colIdx === -1) {
+        colIdx = colEnds.length;
+        colEnds.push(item.endM);
+      }
+      item.colIdx = colIdx;
+    });
+
+    const totalCols = Math.max(1, colEnds.length);
+
+    cluster.forEach((item) => {
+      const clampedStart = Math.max(minBoundary, item.startM);
+      const clampedEnd = Math.min(maxBoundary, item.endM);
+
+      const topPercent = ((clampedStart - minBoundary) / totalSpan) * 100;
+      const heightPercent = Math.max(3.2, ((clampedEnd - clampedStart) / totalSpan) * 100);
+
+      const widthPercent = 100 / totalCols;
+      const leftPercent = item.colIdx * widthPercent;
+
+      result.push({
+        event: item.event,
+        topPercent,
+        heightPercent,
+        left: `${leftPercent}%`,
+        width: `calc(${widthPercent}% - 3px)`,
+      });
+    });
+  });
+
+  return result;
+};
+
 export const CanvasWallpaperContent = ({
   mode,
   scheduleData,
@@ -29,6 +134,7 @@ export const CanvasWallpaperContent = ({
     showSubtitle = true,
     wallpaperSubtitle,
     quoteText,
+    scheduleViewType = 'timeline',
     todoColumns = 2,
     completedStyle = 'strike',
     showCategoryHeader = true,
@@ -155,6 +261,24 @@ export const CanvasWallpaperContent = ({
     ((isTitleActive && Boolean(wallpaperTitle?.trim())) ||
       (isSubtitleActive && Boolean(subtitle?.trim())));
 
+  // Calculate effective start and end hours for timeline alignment
+  const allEvents = scheduleData.items || [];
+  const startMins = allEvents.map((i) => parseTimeToMinutes(i.start, 9 * 60));
+  const endMins = allEvents.map((i) => parseTimeToMinutes(i.end, 10 * 60));
+
+  const minEventHour = startMins.length > 0 ? Math.floor(Math.min(...startMins) / 60) : 9;
+  const maxEventHour = endMins.length > 0 ? Math.ceil(Math.max(...endMins) / 60) : 22;
+
+  const effectiveStartHour = Math.min(scheduleData.startHour ?? 9, minEventHour);
+  const effectiveEndHour = Math.max(scheduleData.endHour ?? 22, maxEventHour);
+
+  const timetableHours = [];
+  for (let h = effectiveStartHour; h < effectiveEndHour; h++) {
+    timetableHours.push(h);
+  }
+
+  const timeColWidth = Math.round(42 * baseScale);
+
   return (
     <div
       className={`relative w-full h-full overflow-hidden select-none box-border ${getFontFamilyClass()}`}
@@ -219,120 +343,254 @@ export const CanvasWallpaperContent = ({
           style={glassStyle}
         >
           {mode === 'weekly' ? (
-            /* ================= 1주 스케줄 렌더링 ================= */
+            /* ================= 1주 스케줄 렌더링 (시간대 및 순서 완벽 반영) ================= */
             <div className="flex-1 min-h-0 flex flex-col p-4 overflow-hidden">
-              {/* Day Headers */}
+              {/* Day Headers (with optional left time axis spacer) */}
               <div
-                className={`grid grid-cols-7 gap-2 pb-2.5 border-b text-center flex-shrink-0 ${
+                className={`grid pb-2 border-b text-center flex-shrink-0 ${
                   isCardDark ? 'border-white/[0.06]' : 'border-black/[0.06]'
                 }`}
+                style={{
+                  gridTemplateColumns:
+                    scheduleViewType === 'card'
+                      ? 'repeat(7, minmax(0, 1fr))'
+                      : `${timeColWidth}px repeat(7, minmax(0, 1fr))`,
+                  gap: `${Math.round(8 * baseScale)}px`,
+                }}
               >
-                {DAYS_OF_WEEK.map((day) => {
-                  return (
+                {scheduleViewType !== 'card' && (
+                  <div className="flex items-center justify-center font-mono text-[9px] uppercase tracking-wider text-[#7d8191] opacity-70">
+                    TIME
+                  </div>
+                )}
+                {DAYS_OF_WEEK.map((day) => (
+                  <div key={day.key} className="py-0.5 px-1 rounded transition-colors">
                     <div
-                      key={day.key}
-                      className="py-1 px-1 rounded transition-colors"
+                      className={`uppercase tracking-widest font-mono ${
+                        isCardDark ? 'text-[#828796]' : 'text-[#7c8192]'
+                      }`}
+                      style={{ fontSize: `${Math.max(9.5, Math.round(10.5 * baseScale))}px` }}
                     >
-                      <div
-                        className={`uppercase tracking-widest font-mono ${
-                          isCardDark ? 'text-[#828796]' : 'text-[#7c8192]'
-                        }`}
-                        style={{ fontSize: `${Math.max(10, Math.round(10.5 * baseScale))}px` }}
-                      >
-                        {day.en}
-                      </div>
-                      <div
-                        className={`font-semibold mt-0.5 ${
-                          isCardDark ? 'text-[#d6d9e2]' : 'text-[#282b33]'
-                        }`}
-                        style={{ fontSize: `${Math.max(12, Math.round(13 * baseScale))}px` }}
-                      >
-                        {day.label}
-                      </div>
+                      {day.en}
                     </div>
-                  );
-                })}
+                    <div
+                      className={`font-semibold mt-0.5 ${
+                        isCardDark ? 'text-[#d6d9e2]' : 'text-[#282b33]'
+                      }`}
+                      style={{ fontSize: `${Math.max(11.5, Math.round(13 * baseScale))}px` }}
+                    >
+                      {day.label}
+                    </div>
+                  </div>
+                ))}
               </div>
 
-              {/* Day Columns */}
-              <div className="flex-1 min-h-0 grid grid-cols-7 gap-2 pt-2.5 overflow-hidden">
-                {DAYS_OF_WEEK.map((day) => {
-                  const dayEvents = (scheduleData.items || []).filter(
-                    (item) => item.day === day.key
-                  );
-                  return (
-                    <div
-                      key={day.key}
-                      className={`flex flex-col gap-1.5 overflow-y-auto rounded-lg p-1.5 border ${
-                        isCardDark
-                          ? 'bg-white/[0.025] border-white/[0.05]'
-                          : 'bg-black/[0.02] border-black/[0.05]'
-                      }`}
-                    >
-                      {dayEvents.length === 0 ? (
-                        <div
-                          className={`flex-1 flex items-center justify-center text-xs ${
-                            isCardDark ? 'text-zinc-600/40' : 'text-zinc-400/50'
-                          }`}
-                        >
-                          -
-                        </div>
-                      ) : (
-                        dayEvents.map((event) => {
+              {/* Day Columns Body */}
+              {scheduleViewType === 'card' ? (
+                /* Card Stack View: Chronologically sorted */
+                <div className="flex-1 min-h-0 grid grid-cols-7 gap-2 pt-2.5 overflow-hidden">
+                  {DAYS_OF_WEEK.map((day) => {
+                    const dayEvents = (scheduleData.items || [])
+                      .filter((item) => item.day === day.key)
+                      .sort(
+                        (a, b) =>
+                          parseTimeToMinutes(a.start) - parseTimeToMinutes(b.start)
+                      );
+
+                    return (
+                      <div
+                        key={day.key}
+                        className={`flex flex-col gap-1.5 overflow-y-auto rounded-lg p-1.5 border ${
+                          isCardDark
+                            ? 'bg-white/[0.025] border-white/[0.05]'
+                            : 'bg-black/[0.02] border-black/[0.05]'
+                        }`}
+                      >
+                        {dayEvents.length === 0 ? (
+                          <div
+                            className={`flex-1 flex items-center justify-center text-xs ${
+                              isCardDark ? 'text-zinc-600/40' : 'text-zinc-400/50'
+                            }`}
+                          >
+                            -
+                          </div>
+                        ) : (
+                          dayEvents.map((event) => {
+                            const tag = getTagData(event.tag);
+                            const [sh, sm] = (event.start || '09:00').split(':').map(Number);
+                            const [eh, em] = (event.end || '10:00').split(':').map(Number);
+                            const startM = (isNaN(sh) ? 9 : sh) * 60 + (isNaN(sm) ? 0 : sm);
+                            const endM = (isNaN(eh) ? 10 : eh) * 60 + (isNaN(em) ? 0 : em);
+                            const durHours = Math.max(0.5, (endM - startM) / 60);
+
+                            return (
+                              <div
+                                key={event.id}
+                                className={`rounded-md p-2 transition-all relative overflow-hidden flex-shrink-0 border flex flex-col justify-between ${
+                                  isCardDark
+                                    ? 'bg-white/[0.055] border-white/[0.07]'
+                                    : 'bg-white/80 border-black/[0.06] shadow-sm'
+                                }`}
+                                style={{
+                                  borderLeft: `2.5px solid ${tag.dot}`,
+                                  minHeight: `${Math.round(Math.max(46, 38 + (durHours - 1) * 24) * baseScale)}px`,
+                                }}
+                              >
+                                <div
+                                  className={`flex items-center justify-between font-mono mb-0.5 ${
+                                    isCardDark ? 'text-[#9ca1b2]' : 'text-[#5f6575]'
+                                  }`}
+                                  style={{ fontSize: `${Math.max(9, Math.round(10.5 * baseScale))}px` }}
+                                >
+                                  <span>{event.start} ~ {event.end}</span>
+                                </div>
+                                <div
+                                  className={`font-medium leading-snug line-clamp-2 ${
+                                    isCardDark ? 'text-[#e8eaf0]' : 'text-[#282b33]'
+                                  }`}
+                                  style={{ fontSize: `${Math.max(11, Math.round(12 * baseScale))}px` }}
+                                >
+                                  {event.title}
+                                </div>
+                                {event.note && (
+                                  <div
+                                    className={`mt-0.5 line-clamp-1 ${
+                                      isCardDark ? 'text-[#888d9e]' : 'text-[#6e7484]'
+                                    }`}
+                                    style={{ fontSize: `${Math.max(8.5, Math.round(9.5 * baseScale))}px` }}
+                                  >
+                                    {event.note}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                /* Timeline Grid View: Strict time slots and chronological alignment */
+                <div
+                  className="flex-1 min-h-0 grid pt-2 relative overflow-hidden"
+                  style={{
+                    gridTemplateColumns: `${timeColWidth}px repeat(7, minmax(0, 1fr))`,
+                    gap: `${Math.round(8 * baseScale)}px`,
+                  }}
+                >
+                  {/* Time Axis Column */}
+                  <div
+                    className={`relative h-full flex flex-col justify-between pr-1 border-r select-none ${
+                      isCardDark ? 'border-white/[0.06]' : 'border-black/[0.06]'
+                    }`}
+                  >
+                    {timetableHours.map((hour) => (
+                      <div
+                        key={hour}
+                        style={{ height: `${100 / timetableHours.length}%` }}
+                        className={`text-right font-mono text-[9px] pt-0.5 leading-none pr-1 ${
+                          isCardDark ? 'text-[#828796]' : 'text-[#7c8192]'
+                        }`}
+                      >
+                        {String(hour).padStart(2, '0')}:00
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 7 Days Columns with Continuous Time Canvas */}
+                  {DAYS_OF_WEEK.map((day) => {
+                    const dayRawEvents = (scheduleData.items || []).filter(
+                      (item) => item.day === day.key
+                    );
+                    const layoutItems = layoutTimelineDayEvents(
+                      dayRawEvents,
+                      effectiveStartHour,
+                      effectiveEndHour
+                    );
+
+                    return (
+                      <div
+                        key={day.key}
+                        className={`relative h-full rounded-lg border overflow-hidden ${
+                          isCardDark
+                            ? 'bg-white/[0.025] border-white/[0.05]'
+                            : 'bg-black/[0.02] border-black/[0.05]'
+                        }`}
+                      >
+                        {/* Background Hour Divider Lines */}
+                        {timetableHours.map((hour) => (
+                          <div
+                            key={hour}
+                            style={{ height: `${100 / timetableHours.length}%` }}
+                            className={`border-b ${
+                              isCardDark ? 'border-white/[0.035]' : 'border-black/[0.035]'
+                            }`}
+                          />
+                        ))}
+
+                        {/* Time-Slotted and Chronologically Positioned Event Cards */}
+                        {layoutItems.map((item) => {
+                          const event = item.event;
                           const tag = getTagData(event.tag);
-                          const [sh, sm] = (event.start || '09:00').split(':').map(Number);
-                          const [eh, em] = (event.end || '10:00').split(':').map(Number);
-                          const startM = (isNaN(sh) ? 9 : sh) * 60 + (isNaN(sm) ? 0 : sm);
-                          const endM = (isNaN(eh) ? 10 : eh) * 60 + (isNaN(em) ? 0 : em);
-                          const durHours = Math.max(0.5, (endM - startM) / 60);
 
                           return (
                             <div
                               key={event.id}
-                              className={`rounded-md p-2 transition-all relative overflow-hidden flex-shrink-0 border flex flex-col justify-between ${
-                                isCardDark
-                                  ? 'bg-white/[0.055] border-white/[0.07]'
-                                  : 'bg-white/80 border-black/[0.06] shadow-sm'
-                              }`}
                               style={{
-                                borderLeft: `2.5px solid ${tag.dot}`,
-                                minHeight: `${Math.round(Math.max(46, 38 + (durHours - 1) * 24) * baseScale)}px`,
+                                top: `${item.topPercent}%`,
+                                height: `${item.heightPercent}%`,
+                                left: item.left,
+                                width: item.width,
+                                borderLeft: `${Math.max(2.5, Math.round(3 * baseScale))}px solid ${tag.dot}`,
                               }}
+                              className={`absolute rounded p-1.5 flex flex-col justify-between transition-all overflow-hidden border ${
+                                isCardDark
+                                  ? 'bg-[#1e232a]/90 hover:bg-[#252b34] border-white/[0.09] shadow-xs'
+                                  : 'bg-white/95 hover:bg-white border-black/[0.06] shadow-xs'
+                              }`}
                             >
-                              <div
-                                className={`flex items-center justify-between font-mono mb-0.5 ${
-                                  isCardDark ? 'text-[#9ca1b2]' : 'text-[#5f6575]'
-                                }`}
-                                style={{ fontSize: `${Math.max(9, Math.round(10.5 * baseScale))}px` }}
-                              >
-                                <span>{event.start} ~ {event.end}</span>
-                              </div>
-                              <div
-                                className={`font-medium leading-snug line-clamp-2 ${
-                                  isCardDark ? 'text-[#e8eaf0]' : 'text-[#282b33]'
-                                }`}
-                                style={{ fontSize: `${Math.max(11, Math.round(12 * baseScale))}px` }}
-                              >
-                                {event.title}
-                              </div>
-                              {event.note && (
+                              <div className="min-w-0">
+                                {/* Time slot */}
                                 <div
-                                  className={`mt-0.5 line-clamp-1 ${
+                                  className={`font-mono leading-none tracking-tight ${
+                                    isCardDark ? 'text-[#9ca1b2]' : 'text-[#5f6575]'
+                                  }`}
+                                  style={{ fontSize: `${Math.max(8, Math.round(9 * baseScale))}px` }}
+                                >
+                                  {event.start}~{event.end}
+                                </div>
+
+                                {/* Title */}
+                                <div
+                                  className={`font-medium leading-tight truncate mt-0.5 ${
+                                    isCardDark ? 'text-[#edf0f7]' : 'text-[#282b33]'
+                                  }`}
+                                  style={{ fontSize: `${Math.max(9.5, Math.round(11 * baseScale))}px` }}
+                                >
+                                  {event.title}
+                                </div>
+                              </div>
+
+                              {/* Note if enough height */}
+                              {event.note && item.heightPercent >= 9 && (
+                                <div
+                                  className={`truncate opacity-80 leading-none mt-auto pt-0.5 ${
                                     isCardDark ? 'text-[#888d9e]' : 'text-[#6e7484]'
                                   }`}
-                                  style={{ fontSize: `${Math.max(8.5, Math.round(9.5 * baseScale))}px` }}
+                                  style={{ fontSize: `${Math.max(7.5, Math.round(8.5 * baseScale))}px` }}
                                 >
                                   {event.note}
                                 </div>
                               )}
                             </div>
                           );
-                        })
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ) : (
             /* ================= 할 일 스케줄 렌더링 ================= */

@@ -769,7 +769,47 @@ export const StyleControls = ({
           </div>
         </div>
 
-        {/* 7. Mode-specific Options for Todo */}
+        {/* 7. Mode-specific Options for Weekly Schedule */}
+        {mode === 'weekly' && (
+          <div className="space-y-3 pt-3 border-t border-[#282a35]">
+            <span className="text-[11px] font-medium text-[#8e92a2] block">
+              1주 스케줄 위젯 옵션
+            </span>
+            <div>
+              <span className="text-[#6e7281] block mb-1 text-[11px]">
+                위젯 레이아웃 형태
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => update({ scheduleViewType: 'timeline' })}
+                  className={`p-1.5 rounded-md border text-center transition-all ${
+                    (styleSettings.scheduleViewType || 'timeline') === 'timeline'
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7] font-medium'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
+                  }`}
+                >
+                  <div className="text-[11px] font-medium">시간표 타임라인</div>
+                  <div className="text-[9px] text-[#6e7281] mt-0.5">시간대/순서 완벽 정렬</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => update({ scheduleViewType: 'card' })}
+                  className={`p-1.5 rounded-md border text-center transition-all ${
+                    styleSettings.scheduleViewType === 'card'
+                      ? 'bg-[#282a35] border-[#5ea881] text-[#edf0f7] font-medium'
+                      : 'bg-[#1b1c22] border-[#292b36] text-[#8e92a2] hover:text-[#dadde6]'
+                  }`}
+                >
+                  <div className="text-[11px] font-medium">시간순 카드 목록</div>
+                  <div className="text-[9px] text-[#6e7281] mt-0.5">컴팩트 시간순 정렬</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 8. Mode-specific Options for Todo */}
         {mode === 'todo' && (
           <div className="space-y-3 pt-3 border-t border-[#282a35]">
             <span className="text-[11px] font-medium text-[#8e92a2] block">
