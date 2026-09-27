@@ -13,6 +13,7 @@ import {
   CloudDownload,
   Lock,
   Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { useGoogleAuth } from '../context/GoogleAuthContext';
 
@@ -22,7 +23,7 @@ export const TodoEditor = ({
   onSaveTodo,
   onLoadTodo,
 }) => {
-  const { isLoggedIn, openAuthModal, isSyncing } = useGoogleAuth();
+  const { isLoggedIn, openAuthModal, isSyncing, syncStatus, lastSavedTime } = useGoogleAuth();
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [newSectionColor, setNewSectionColor] = useState('blue');
   const [isAddingSection, setIsAddingSection] = useState(false);
@@ -183,36 +184,49 @@ export const TodoEditor = ({
 
           <span className="text-[#3b3e4c] mx-0.5">|</span>
 
-          {/* 할 일 자동 동기화 상태 및 즉시 저장 */}
+          {/* 할 일 동기화 상태 및 즉시 저장 */}
           {!isLoggedIn ? (
             <button
               onClick={() => openAuthModal('save_todo')}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1f212c] hover:bg-[#282a38] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-all border border-[#34384c] shadow-xs group"
-              title="구글 로그인 시 할 일 변경 사항이 드라이브에 자동 저장됩니다."
+              title="구글 로그인 시 할 일 변경 사항이 드라이브에 자동으로 동기화됩니다."
             >
               <Lock className="w-3.5 h-3.5 text-amber-400/80 group-hover:text-amber-300" />
-              <span>자동 동기화 (로그인 필요)</span>
+              <span>동기화 (로그인 필요)</span>
             </button>
           ) : (
             <button
               onClick={onSaveTodo}
               disabled={isSyncing}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all border shadow-xs ${
-                isSyncing
+                isSyncing || syncStatus === 'saving'
                   ? 'bg-[#1b2535] text-[#93c5fd] border-[#2563eb]/40 cursor-wait'
+                  : syncStatus === 'error'
+                  ? 'bg-amber-950/30 text-amber-400 border-amber-600/40 hover:bg-amber-900/40 cursor-pointer'
                   : 'bg-[#16291e] hover:bg-[#1f3829] text-[#71cf9d] border-[#276743] cursor-pointer'
               }`}
-              title="할 일 변경 시 드라이브에 자동 동기화됩니다. 클릭 시 지금 즉시 저장합니다."
+              title={
+                isSyncing || syncStatus === 'saving'
+                  ? '구글 드라이브에 동기화 중입니다...'
+                  : syncStatus === 'error'
+                  ? '동기화에 실패했습니다. 클릭하여 다시 저장하세요.'
+                  : `구글 드라이브 동기화 완료${lastSavedTime ? ` (${lastSavedTime})` : ''}. 클릭 시 지금 즉시 저장합니다.`
+              }
             >
-              {isSyncing ? (
+              {isSyncing || syncStatus === 'saving' ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#93c5fd]" />
-                  <span>자동 동기화 중...</span>
+                  <span>동기화 중...</span>
+                </>
+              ) : syncStatus === 'error' ? (
+                <>
+                  <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+                  <span>동기화 실패</span>
                 </>
               ) : (
                 <>
-                  <CloudUpload className="w-3.5 h-3.5 text-[#5ea881]" />
-                  <span>자동 동기화 활성</span>
+                  <Check className="w-3.5 h-3.5 text-[#5ea881]" />
+                  <span>동기화 완료</span>
                 </>
               )}
             </button>

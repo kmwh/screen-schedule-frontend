@@ -26,6 +26,8 @@ import {
   Calendar,
   Edit2,
   Copy,
+  Check,
+  AlertCircle,
 } from 'lucide-react';
 import { useGoogleAuth } from '../context/GoogleAuthContext';
 
@@ -37,7 +39,7 @@ export const ScheduleEditor = ({
   onSaveSchedule,
   onLoadSchedule,
 }) => {
-  const { isLoggedIn, openAuthModal, isSyncing } = useGoogleAuth();
+  const { isLoggedIn, openAuthModal, isSyncing, syncStatus, lastSavedTime } = useGoogleAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [modalDay, setModalDay] = useState('mon');
@@ -758,36 +760,49 @@ export const ScheduleEditor = ({
 
           <span className="text-[#3b3e4c] mx-0.5">|</span>
 
-          {/* 스케줄 자동 동기화 상태 및 즉시 저장 */}
+          {/* 스케줄 동기화 상태 및 즉시 저장 */}
           {!isLoggedIn ? (
             <button
               onClick={() => openAuthModal('save_schedule')}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1f212c] hover:bg-[#282a38] text-[#a4a9bc] hover:text-[#dadde6] text-xs font-medium transition-all border border-[#34384c] shadow-xs group"
-              title="구글 로그인 시 스케줄 변경 사항이 드라이브에 자동 저장됩니다."
+              title="구글 로그인 시 스케줄 변경 사항이 드라이브에 자동으로 동기화됩니다."
             >
               <Lock className="w-3.5 h-3.5 text-amber-400/80 group-hover:text-amber-300" />
-              <span>자동 동기화 (로그인 필요)</span>
+              <span>동기화 (로그인 필요)</span>
             </button>
           ) : (
             <button
               onClick={onSaveSchedule}
               disabled={isSyncing}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all border shadow-xs ${
-                isSyncing
+                isSyncing || syncStatus === 'saving'
                   ? 'bg-[#1b2535] text-[#93c5fd] border-[#2563eb]/40 cursor-wait'
+                  : syncStatus === 'error'
+                  ? 'bg-amber-950/30 text-amber-400 border-amber-600/40 hover:bg-amber-900/40 cursor-pointer'
                   : 'bg-[#16291e] hover:bg-[#1f3829] text-[#71cf9d] border-[#276743] cursor-pointer'
               }`}
-              title="스케줄 변경 시 드라이브에 자동 동기화됩니다. 클릭 시 지금 즉시 저장합니다."
+              title={
+                isSyncing || syncStatus === 'saving'
+                  ? '구글 드라이브에 동기화 중입니다...'
+                  : syncStatus === 'error'
+                  ? '동기화에 실패했습니다. 클릭하여 다시 저장하세요.'
+                  : `구글 드라이브 동기화 완료${lastSavedTime ? ` (${lastSavedTime})` : ''}. 클릭 시 지금 즉시 저장합니다.`
+              }
             >
-              {isSyncing ? (
+              {isSyncing || syncStatus === 'saving' ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#93c5fd]" />
-                  <span>자동 동기화 중...</span>
+                  <span>동기화 중...</span>
+                </>
+              ) : syncStatus === 'error' ? (
+                <>
+                  <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+                  <span>동기화 실패</span>
                 </>
               ) : (
                 <>
-                  <CloudUpload className="w-3.5 h-3.5 text-[#5ea881]" />
-                  <span>자동 동기화 활성</span>
+                  <Check className="w-3.5 h-3.5 text-[#5ea881]" />
+                  <span>동기화 완료</span>
                 </>
               )}
             </button>
@@ -834,45 +849,17 @@ export const ScheduleEditor = ({
           <select
             value={endHour}
             onChange={(e) => handleEndHourChange(e.target.value)}
-            className="bg-[#1b1c22] border border-[#292b36] rounded px-2 py-1 text-[#dadde6] text-xs focus:outline-none"
+            className="bg-white/[0.03] border border-white/[0.08] rounded-md px-2 py-1 text-zinc-200 text-xs focus:outline-none focus:border-white/[0.25]"
           >
             {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
-              <option key={h} value={h}>
+              <option key={h} value={h} className="bg-[#15161c] text-zinc-200">
                 {String(h).padStart(2, '0')}:00
               </option>
             ))}
           </select>
 
-          {/* Quick Range Presets */}
-          <div className="flex items-center gap-1 font-sans">
-            <button
-              type="button"
-              onClick={() => updateActiveSchedule({ startHour: 0, endHour: 24 })}
-              className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors ${
-                startHour === 0 && endHour === 24
-                  ? 'bg-[#282a35] border-[#5ea881] text-[#71cf9d]'
-                  : 'bg-[#1b1c22] border-[#292b36] text-[#7d8191] hover:text-[#dadde6]'
-              }`}
-              title="00:00 ~ 24:00 (하루 전체)"
-            >
-              24시간
-            </button>
-            <button
-              type="button"
-              onClick={() => updateActiveSchedule({ startHour: 9, endHour: 22 })}
-              className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors ${
-                startHour === 9 && endHour === 22
-                  ? 'bg-[#282a35] border-[#5ea881] text-[#71cf9d]'
-                  : 'bg-[#1b1c22] border-[#292b36] text-[#7d8191] hover:text-[#dadde6]'
-              }`}
-              title="09:00 ~ 22:00 (기본 주간)"
-            >
-              주간
-            </button>
-          </div>
-
-          <span className="text-[#3b3e4c] ml-1">|</span>
-          <span className="text-[#6e7281] ml-1">총 {(activeSchedule.items || []).length}개</span>
+          <span className="text-white/10 mx-1">|</span>
+          <span className="text-zinc-500 font-sans text-xs">총 {(activeSchedule.items || []).length}개</span>
         </div>
       </div>
 
