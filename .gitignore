@@ -6,3 +6,4 @@ build/
 .env
 AGENTS.override.md
 CLAUDE.local.md
+PROMPT.md
