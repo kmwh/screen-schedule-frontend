@@ -30,10 +30,11 @@ export function groupConnectedEvents(items) {
 
   const occurrences = [];
   items.forEach((item) => {
-    const itemDays =
+    const rawDays =
       Array.isArray(item.days) && item.days.length > 0
         ? item.days
         : [item.day || 'mon'];
+    const itemDays = [...new Set(rawDays)];
 
     itemDays.forEach((d) => {
       const dayIdx = DAY_INDEX[d];
@@ -61,6 +62,17 @@ export function groupConnectedEvents(items) {
   });
 
   const connectedGroups = [];
+  const usedGroupIds = new Set();
+  const makeUniqueGroupId = (baseId, dayIdx) => {
+    const key = String(baseId || `grp-${dayIdx}`);
+    if (!usedGroupIds.has(key)) {
+      usedGroupIds.add(key);
+      return key;
+    }
+    const disambiguated = `${key}__${dayIdx}`;
+    usedGroupIds.add(disambiguated);
+    return disambiguated;
+  };
   let currentGroup = null;
 
   occurrences.forEach((occ) => {
@@ -68,7 +80,7 @@ export function groupConnectedEvents(items) {
 
     if (!currentGroup) {
       currentGroup = {
-        id: occ.item.id,
+        id: makeUniqueGroupId(occ.item.id, occ.dayIdx),
         itemIds: [occ.item.id],
         title: occ.title,
         start: occ.start,
@@ -85,6 +97,9 @@ export function groupConnectedEvents(items) {
       if (sig === currentSig && occ.dayIdx === currentGroup.endDayIdx + 1) {
         currentGroup.endDayIdx = occ.dayIdx;
         currentGroup.days.push(occ.dayKey);
+        if (!currentGroup.note && occ.note) {
+          currentGroup.note = occ.note;
+        }
         if (!currentGroup.itemIds.includes(occ.item.id)) {
           currentGroup.itemIds.push(occ.item.id);
         }
@@ -92,7 +107,7 @@ export function groupConnectedEvents(items) {
       } else {
         connectedGroups.push(currentGroup);
         currentGroup = {
-          id: occ.item.id,
+          id: makeUniqueGroupId(occ.item.id, occ.dayIdx),
           itemIds: [occ.item.id],
           title: occ.title,
           start: occ.start,

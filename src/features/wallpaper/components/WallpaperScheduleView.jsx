@@ -1,6 +1,6 @@
 import React from 'react';
 import { getTagData } from '@/shared/constants/colors';
-import { hexToRgba } from '@/shared/utils/colorUtils';
+import { hexToRgba, blendHexToRgba } from '@/shared/utils/colorUtils';
 import {
   DAYS_OF_WEEK,
   parseTimeToMinutes,
@@ -13,6 +13,7 @@ export const WallpaperScheduleView = ({
   scheduleData,
   scheduleViewType,
   scheduleEventOpacity,
+  cardBgColor,
   isCardDark,
   baseScale,
 }) => {
@@ -21,11 +22,17 @@ export const WallpaperScheduleView = ({
   const startMins = allEvents.map((i) => parseTimeToMinutes(i.start, 9 * 60));
   const endMins = allEvents.map((i) => parseTimeToMinutes(i.end, 10 * 60));
 
-  const minEventHour = startMins.length > 0 ? Math.floor(Math.min(...startMins) / 60) : 9;
-  const maxEventHour = endMins.length > 0 ? Math.ceil(Math.max(...endMins) / 60) : 22;
-
-  const effectiveStartHour = Math.min(activeSchedule.startHour ?? 9, minEventHour);
-  const effectiveEndHour = Math.max(activeSchedule.endHour ?? 22, maxEventHour);
+  const configuredStart = activeSchedule.startHour ?? 9;
+  const configuredEnd = activeSchedule.endHour ?? 22;
+  const effectiveStartHour =
+    allEvents.length > 0
+      ? Math.min(configuredStart, Math.floor(Math.min(...startMins) / 60))
+      : configuredStart;
+  const effectiveEndHour =
+    allEvents.length > 0
+      ? Math.max(configuredEnd, Math.ceil(Math.max(...endMins) / 60))
+      : configuredEnd;
+  const baseCardHex = cardBgColor || (isCardDark ? '#16211c' : '#fdfbf7');
 
   const timetableHours = Array.from(
     { length: Math.max(1, effectiveEndHour - effectiveStartHour) },
@@ -87,7 +94,11 @@ export const WallpaperScheduleView = ({
         <div className="flex-1 min-h-0 grid grid-cols-7 gap-2 pt-2.5 overflow-hidden">
           {DAYS_OF_WEEK.map((day) => {
             const dayEvents = allEvents
-              .filter((item) => item.day === day.key)
+              .filter((item) =>
+                Array.isArray(item.days) && item.days.length > 0
+                  ? item.days.includes(day.key)
+                  : item.day === day.key
+              )
               .sort((a, b) => parseTimeToMinutes(a.start) - parseTimeToMinutes(b.start));
 
             return (
@@ -121,10 +132,13 @@ export const WallpaperScheduleView = ({
                         style={{
                           borderLeft: `${Math.max(3, Math.round(3.5 * baseScale))}px solid ${tag.dot}`,
                           minHeight: `${Math.round(Math.max(46, 38 + (durHours - 1) * 24) * baseScale)}px`,
-                          backgroundColor: isCardDark
-                            ? hexToRgba(tag.dot, Math.max(18, Math.round(scheduleEventOpacity * 0.22)))
-                            : hexToRgba(tag.dot, Math.max(12, Math.round(scheduleEventOpacity * 0.15))),
-                          borderColor: hexToRgba(tag.dot, isCardDark ? 0.35 : 0.25),
+                          backgroundColor: blendHexToRgba(
+                            baseCardHex,
+                            tag.dot,
+                            isCardDark ? 0.28 : 0.16,
+                            scheduleEventOpacity
+                          ),
+                          borderColor: hexToRgba(tag.dot, isCardDark ? 0.42 : 0.3),
                         }}
                       >
                         <div
@@ -226,10 +240,13 @@ export const WallpaperScheduleView = ({
                       left: `calc(${item.leftPercent}% + 2px)`,
                       width: `calc(${item.widthPercent}% - 4px)`,
                       borderLeft: `${Math.max(3, Math.round(3.5 * baseScale))}px solid ${tag.dot}`,
-                      backgroundColor: isCardDark
-                        ? hexToRgba(tag.dot, Math.max(18, Math.round(scheduleEventOpacity * 0.22)))
-                        : hexToRgba(tag.dot, Math.max(12, Math.round(scheduleEventOpacity * 0.15))),
-                      borderColor: hexToRgba(tag.dot, isCardDark ? 0.35 : 0.25),
+                      backgroundColor: blendHexToRgba(
+                        baseCardHex,
+                        tag.dot,
+                        isCardDark ? 0.28 : 0.16,
+                        scheduleEventOpacity
+                      ),
+                      borderColor: hexToRgba(tag.dot, isCardDark ? 0.42 : 0.3),
                     }}
                     className="absolute rounded p-1.5 flex flex-col justify-between transition-all overflow-hidden border shadow-xs"
                   >

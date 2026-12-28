@@ -138,7 +138,7 @@ export const WidgetLayoutSection = ({ styleSettings, onUpdate }) => {
         iconClassName="w-3 h-3 text-zinc-500"
         label="너비 (Width)"
         value={styleSettings.widgetWidth ?? 92}
-        min={50}
+        min={40}
         max={100}
         quickOptions={[
           { label: '66%', val: 66 },
@@ -154,7 +154,7 @@ export const WidgetLayoutSection = ({ styleSettings, onUpdate }) => {
         iconClassName="w-3 h-3 text-zinc-500 rotate-90"
         label="높이 (Height)"
         value={styleSettings.widgetHeight ?? 84}
-        min={45}
+        min={40}
         max={96}
         quickOptions={[
           { label: '68%', val: 68 },

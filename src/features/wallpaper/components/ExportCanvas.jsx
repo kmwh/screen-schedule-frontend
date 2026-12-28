@@ -44,3 +44,5 @@ export const ExportCanvas = forwardRef(
     );
   }
 );
+
+ExportCanvas.displayName = 'ExportCanvas';

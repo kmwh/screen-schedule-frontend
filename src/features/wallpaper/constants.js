@@ -49,13 +49,13 @@ export const GRADIENT_PRESETS = [
   { id: 'soft-sage-light', name: '소프트 세이지 (라이트)', css: 'linear-gradient(135deg, #eff3ed 0%, #e1e8df 100%)', isDark: false },
   { id: 'midnight', name: '미드나잇 네이비', css: 'linear-gradient(135deg, #171b24 0%, #202734 50%, #141720 100%)', isDark: true },
   { id: 'pure-dark', name: '딥 다크 (저자극)', css: 'linear-gradient(180deg, #18191c 0%, #121315 100%)', isDark: true },
-  { id: 'cyber-slate', name: '다크 슬레이트', css: 'linear-gradient(135deg, #1c2128 0%, #262c36 50%, #191d24 100%)', isDark: true },
+  { id: 'cyber-slate', name: '다크 슬레이트', css: 'linear-gradient(135deg, #161b24 0%, #232d3b 50%, #131820 100%)', isDark: true },
   { id: 'deep-space', name: '인디고 나이트', css: 'linear-gradient(135deg, #181b28 0%, #222638 60%, #151824 100%)', isDark: true },
   { id: 'aurora-borealis', name: '오로라 틴트', css: 'linear-gradient(135deg, #142220 0%, #1d3330 50%, #132223 100%)', isDark: true },
   { id: 'crimson-noir', name: '스모크 와인', css: 'linear-gradient(135deg, #241c20 0%, #30242a 50%, #1c1519 100%)', isDark: true },
-  { id: 'emerald-dark', name: '포레스트', css: 'linear-gradient(135deg, #15221d 0%, #1e3029 50%, #121d18 100%)', isDark: true },
-  { id: 'minimal-light', name: '모던 실버 (라이트)', css: 'linear-gradient(135deg, #f5f0e6 0%, #ebe4d5 100%)', isDark: false },
-  { id: 'soft-sand', name: '웜 화이트 (라이트)', css: 'linear-gradient(135deg, #f5f0e6 0%, #ebe4d5 100%)', isDark: false },
+  { id: 'emerald-dark', name: '포레스트', css: 'linear-gradient(135deg, #10241d 0%, #1b382e 50%, #0e1d18 100%)', isDark: true },
+  { id: 'minimal-light', name: '모던 실버 (라이트)', css: 'linear-gradient(135deg, #eef1f5 0%, #dfe5ec 100%)', isDark: false },
+  { id: 'soft-sand', name: '웜 화이트 (라이트)', css: 'linear-gradient(135deg, #f8f5ef 0%, #ede6d8 100%)', isDark: false },
 ];
 
 export const WIDGET_LAYOUT_PRESETS = [

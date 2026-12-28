@@ -15,6 +15,7 @@ export function useDriveAutoSync({
   const { isLoggedIn, saveToDrive, loadFromDrive, token } = useGoogleAuth();
 
   const isInitialMount = useRef(true);
+  const skipNextAutoSaveRef = useRef(false);
   const debounceTimerRef = useRef(null);
   const latestDataRef = useRef({ scheduleData, todoData, styleSettings });
   const hasAttemptedInitialDriveLoad = useRef(false);
@@ -23,6 +24,15 @@ export function useDriveAutoSync({
     latestDataRef.current = { scheduleData, todoData, styleSettings };
   }, [scheduleData, todoData, styleSettings]);
 
+  const hydrateSafely = useCallback(
+    (data) => {
+      // Prevent immediately re-uploading freshly hydrated cloud data
+      skipNextAutoSaveRef.current = true;
+      onHydrate(data);
+    },
+    [onHydrate]
+  );
+
   // Initial Drive auto-load once per login session
   useEffect(() => {
     if (isLoggedIn && token && !hasAttemptedInitialDriveLoad.current) {
@@ -30,7 +40,7 @@ export function useDriveAutoSync({
       loadFromDrive()
         .then((data) => {
           if (data) {
-            onHydrate(data);
+            hydrateSafely(data);
           }
         })
         .catch((err) => {
@@ -40,7 +50,7 @@ export function useDriveAutoSync({
     if (!isLoggedIn) {
       hasAttemptedInitialDriveLoad.current = false;
     }
-  }, [isLoggedIn, token, loadFromDrive, onHydrate]);
+  }, [isLoggedIn, token, loadFromDrive, hydrateSafely]);
 
   // Debounced background auto-sync on workspace mutations
   useEffect(() => {
@@ -49,13 +59,20 @@ export function useDriveAutoSync({
       return;
     }
 
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      return;
+    }
+
     if (!isLoggedIn || !token) return;
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
 
     debounceTimerRef.current = setTimeout(async () => {
+      debounceTimerRef.current = null;
       try {
         await saveToDrive(latestDataRef.current);
       } catch (err) {
@@ -68,16 +85,18 @@ export function useDriveAutoSync({
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
       }
     };
   }, [scheduleData, todoData, styleSettings, isLoggedIn, token, saveToDrive]);
 
-  // Emergency flush when closing/navigating away with pending edits
+  // Emergency flush only when there are genuine unsaved pending edits
   useEffect(() => {
     const handleBeforeUnload = () => {
       window.__isWindowUnloading = true;
       if (debounceTimerRef.current && isLoggedIn && token) {
         clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
         saveToDrive(latestDataRef.current, true).catch(() => {});
       }
     };
@@ -93,13 +112,17 @@ export function useDriveAutoSync({
 
   const handleSaveToDrive = useCallback(async () => {
     try {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       await saveToDrive(latestDataRef.current);
       onNotify?.({
         message: '구글 드라이브 deskcanvas 폴더에 성공적으로 동기화되었습니다!',
         type: 'success',
       });
     } catch (err) {
-      if (err.message && err.message !== '구글 로그인이 필요합니다.') {
+      if (!err?.isAuthRequired && err?.message) {
         onNotify?.({
           message: `구글 드라이브 저장 실패: ${err.message}`,
           type: 'error',
@@ -119,7 +142,7 @@ export function useDriveAutoSync({
         return;
       }
 
-      onHydrate(data);
+      hydrateSafely(data);
 
       const savedTime = data.savedAt
         ? new Date(data.savedAt).toLocaleString('ko-KR')
@@ -129,14 +152,14 @@ export function useDriveAutoSync({
         type: 'success',
       });
     } catch (err) {
-      if (err.message && err.message !== '구글 로그인이 필요합니다.') {
+      if (!err?.isAuthRequired && err?.message) {
         onNotify?.({
           message: `구글 드라이브 불러오기 실패: ${err.message}`,
           type: 'error',
         });
       }
     }
-  }, [loadFromDrive, onHydrate, onNotify]);
+  }, [loadFromDrive, hydrateSafely, onNotify]);
 
   return {
     handleSaveToDrive,

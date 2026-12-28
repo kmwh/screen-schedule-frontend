@@ -1,5 +1,5 @@
 import React from 'react';
-import { isDarkColor, hexToRgba } from '@/shared/utils/colorUtils';
+import { isDarkColor, hexToRgba, isValidHex } from '@/shared/utils/colorUtils';
 import { GRADIENT_PRESETS } from '../constants';
 import { calculateWidgetBounds } from '../utils/widgetLayout';
 import { WallpaperScheduleView } from './WallpaperScheduleView';
@@ -62,17 +62,18 @@ export const CanvasWallpaperContent = ({
     actualHeight,
   } = calculateWidgetBounds(styleSettings);
 
+  const safeBgColor = isValidHex(bgColor) ? bgColor : '#1b2621';
   const currentPreset = GRADIENT_PRESETS.find((p) => p.id === gradientPreset);
   const isBgDark =
     bgType === 'solid'
-      ? isDarkColor(bgColor)
+      ? isDarkColor(safeBgColor)
       : currentPreset
       ? currentPreset.isDark
       : isDarkColor(customGradient?.from || '#1b2621');
 
   const backgroundStyle =
     bgType === 'solid'
-      ? { backgroundColor: bgColor }
+      ? { backgroundColor: safeBgColor }
       : gradientPreset === 'custom'
       ? {
           background: `linear-gradient(${customGradient?.angle || 135}deg, ${customGradient?.from || '#1b2621'} 0%, ${customGradient?.to || '#25352e'} 100%)`,
@@ -83,7 +84,11 @@ export const CanvasWallpaperContent = ({
             'linear-gradient(135deg, #1b2621 0%, #25352e 50%, #17211d 100%)',
         };
 
-  const effectiveCardBg = cardBgColor || (isBgDark ? '#16211c' : '#fdfbf7');
+  const effectiveCardBg = isValidHex(cardBgColor)
+    ? cardBgColor
+    : isBgDark
+    ? '#16211c'
+    : '#fdfbf7';
   const isCardDark = isDarkColor(effectiveCardBg);
   const effectiveCardOpacity = cardOpacity ?? glassOpacity ?? (isCardDark ? 75 : 85);
 
@@ -178,6 +183,7 @@ export const CanvasWallpaperContent = ({
               scheduleData={scheduleData}
               scheduleViewType={scheduleViewType}
               scheduleEventOpacity={scheduleEventOpacity}
+              cardBgColor={effectiveCardBg}
               isCardDark={isCardDark}
               baseScale={baseScale}
             />

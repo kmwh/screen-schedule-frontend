@@ -4,27 +4,12 @@ import { COLOR_TAGS } from '@/shared/constants/colors';
 import { hexToRgba } from '@/shared/utils/colorUtils';
 import { DAYS_OF_WEEK } from '../constants';
 import { parseTimeToMinutes } from '../utils/scheduleLayout';
-
-const TIME_OPTIONS = (() => {
-  const options = [];
-  for (let h = 0; h <= 23; h++) {
-    const hh = String(h).padStart(2, '0');
-    options.push(`${hh}:00`);
-    options.push(`${hh}:30`);
-  }
-  options.push('24:00');
-  return options;
-})();
-
-function formatDuration(start, end) {
-  const diff = parseTimeToMinutes(end) - parseTimeToMinutes(start);
-  if (diff <= 0) return null;
-  const hrs = Math.floor(diff / 60);
-  const mins = diff % 60;
-  if (hrs > 0 && mins > 0) return `${hrs}시간 ${mins}분`;
-  if (hrs > 0) return `${hrs}시간`;
-  return `${mins}분`;
-}
+import {
+  buildScheduleTimeOptions,
+  sortDaysCanonically,
+  formatScheduleDuration,
+  findScheduleConflict,
+} from '../utils/scheduleFormUtils';
 
 export const ScheduleModal = ({
   isOpen,
@@ -51,7 +36,7 @@ export const ScheduleModal = ({
     if (initialData) {
       const days =
         Array.isArray(initialData.days) && initialData.days.length > 0
-          ? initialData.days
+          ? sortDaysCanonically(initialData.days)
           : [initialData.day || defaultDay];
       setSelectedDays(days);
       setTitle(initialData.title || '');
@@ -90,13 +75,13 @@ export const ScheduleModal = ({
         setSelectedDays(selectedDays.filter((k) => k !== dayKey));
       }
     } else {
-      setSelectedDays([...selectedDays, dayKey]);
+      setSelectedDays(sortDaysCanonically([...selectedDays, dayKey]));
     }
   };
 
   const applyPresetDays = (days) => {
     if (errorMessage) setErrorMessage('');
-    setSelectedDays(days);
+    setSelectedDays(sortDaysCanonically(days));
   };
 
   const handleSubmit = (e) => {
@@ -112,68 +97,52 @@ export const ScheduleModal = ({
       return;
     }
 
-    const startM = parseTimeToMinutes(start);
-    const endM = parseTimeToMinutes(end);
-    if (endM <= startM) {
+    if (parseTimeToMinutes(end) <= parseTimeToMinutes(start)) {
       setErrorMessage('종료 시간은 시작 시간보다 늦어야 합니다.');
       return;
     }
 
     const ignoredIds = initialData ? initialData.itemIds || [initialData.id] : [];
+    const conflict = findScheduleConflict({
+      selectedDays,
+      start,
+      end,
+      existingItems,
+      ignoredIds,
+    });
 
-    for (const dKey of selectedDays) {
-      const dayConflicting = existingItems.find((other) => {
-        if (ignoredIds.includes(other.id)) return false;
-        const otherDays =
-          Array.isArray(other.days) && other.days.length > 0 ? other.days : [other.day];
-        if (!otherDays.includes(dKey)) return false;
-
-        const oStart = parseTimeToMinutes(other.start);
-        const oEnd = parseTimeToMinutes(other.end);
-        return startM < oEnd && endM > oStart;
-      });
-
-      if (dayConflicting) {
-        const dObj = DAYS_OF_WEEK.find((d) => d.key === dKey);
-        const dayLabel = dObj ? dObj.label : dKey;
-        setErrorMessage(
-          `${dayLabel}에 이미 시간이 겹치는 일정이 있습니다: "${dayConflicting.title}" (${dayConflicting.start} ~ ${dayConflicting.end})`
-        );
-        return;
-      }
+    if (conflict) {
+      const { dayLabel, conflictingItem } = conflict;
+      setErrorMessage(
+        `${dayLabel}에 이미 시간이 겹치는 일정이 있습니다: "${conflictingItem.title}" (${conflictingItem.start} ~ ${conflictingItem.end})`
+      );
+      return;
     }
 
+    const originalIds = initialData ? initialData.itemIds || [initialData.id] : [];
+    const items = selectedDays.map((dKey, idx) => ({
+      id:
+        originalIds[idx] ||
+        `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+      day: dKey,
+      title: title.trim(),
+      start,
+      end,
+      tag,
+      note: note.trim(),
+    }));
+
     if (initialData) {
-      const originalIds = initialData.itemIds || [initialData.id];
-      const items = selectedDays.map((dKey, idx) => ({
-        id:
-          originalIds[idx] ||
-          `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
-        day: dKey,
-        title: title.trim(),
-        start,
-        end,
-        tag,
-        note: note.trim(),
-      }));
       onSave(items, originalIds);
     } else {
-      const items = selectedDays.map((dKey, idx) => ({
-        id: `sch-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
-        day: dKey,
-        title: title.trim(),
-        start,
-        end,
-        tag,
-        note: note.trim(),
-      }));
       onSave(items);
     }
     onClose();
   };
 
   const currentTag = COLOR_TAGS.find((c) => c.id === tag) || COLOR_TAGS[0];
-  const durationLabel = formatDuration(start, end);
+  const durationLabel = formatScheduleDuration(start, end);
+  const timeOptions = buildScheduleTimeOptions([start, end]);
 
   return (
     <div
@@ -307,7 +276,7 @@ export const ScheduleModal = ({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <select
-                aria-label="시작 시간"
+                aria-label="일정 시작 시간"
                 value={start}
                 onChange={(e) => {
                   if (errorMessage) setErrorMessage('');
@@ -315,14 +284,14 @@ export const ScheduleModal = ({
                 }}
                 className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.09] text-zinc-200 focus:outline-none focus:border-[#5ea881]/60 font-mono tabular-nums text-xs cursor-pointer"
               >
-                {TIME_OPTIONS.map((t) => (
+                {timeOptions.map((t) => (
                   <option key={`start-${t}`} value={t} className="bg-[#15161c] text-zinc-200">
                     시작 · {t}
                   </option>
                 ))}
               </select>
               <select
-                aria-label="종료 시간"
+                aria-label="일정 종료 시간"
                 value={end}
                 onChange={(e) => {
                   if (errorMessage) setErrorMessage('');
@@ -330,7 +299,7 @@ export const ScheduleModal = ({
                 }}
                 className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.09] text-zinc-200 focus:outline-none focus:border-[#5ea881]/60 font-mono tabular-nums text-xs cursor-pointer"
               >
-                {TIME_OPTIONS.map((t) => (
+                {timeOptions.map((t) => (
                   <option key={`end-${t}`} value={t} className="bg-[#15161c] text-zinc-200">
                     종료 · {t}
                   </option>

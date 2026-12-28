@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateWidgetBounds } from '../src/features/wallpaper/utils/widgetLayout.js';
+import { GRADIENT_PRESETS } from '../src/features/wallpaper/constants.js';
 
 test('calculateWidgetBounds computes scaled coordinates for FHD and 4K', () => {
   const fhd = calculateWidgetBounds({
@@ -45,4 +46,11 @@ test('calculateWidgetBounds clamps out-of-range inputs and falls back to layoutA
   assert.equal(leftAligned.widgetWidth, 100);
   assert.equal(leftAligned.widgetHeight, 40);
   assert.equal(leftAligned.widgetPosX, 4);
+});
+
+test('GRADIENT_PRESETS provides distinct CSS values for every preset id', () => {
+  const ids = new Set(GRADIENT_PRESETS.map((p) => p.id));
+  const cssValues = new Set(GRADIENT_PRESETS.map((p) => p.css));
+  assert.equal(ids.size, GRADIENT_PRESETS.length);
+  assert.equal(cssValues.size, GRADIENT_PRESETS.length);
 });

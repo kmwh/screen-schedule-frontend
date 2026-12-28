@@ -1,14 +1,14 @@
 import React, { useEffect } from 'react';
 import { X, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 
-export const Toast = ({ message, type = 'success', onClose, duration = 3200 }) => {
+export const Toast = ({ toastKey, message, type = 'success', onClose, duration = 3200 }) => {
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => {
       onClose();
     }, duration);
     return () => clearTimeout(timer);
-  }, [message, duration, onClose]);
+  }, [toastKey, message, duration, onClose]);
 
   if (!message) return null;
 
@@ -40,7 +40,7 @@ export const Toast = ({ message, type = 'success', onClose, duration = 3200 }) =
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-50 animate-studio-toast max-w-sm select-none"
+      className="fixed top-16 right-5 z-50 animate-studio-toast max-w-sm select-none"
     >
       <div
         className={`flex items-center gap-2.5 pl-2.5 pr-3 py-2.5 rounded-2xl studio-glass ${config.ring} text-xs text-zinc-100`}

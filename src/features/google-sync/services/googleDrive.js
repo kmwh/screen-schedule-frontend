@@ -2,7 +2,7 @@
  * Google Drive REST API v3 Integration
  * Syncs DeskCanvas schedules, todos, and styles with Google Drive.
  * Automatically creates and uses the 'deskcanvas' folder.
- * Fallbacks gracefully so saving never fails.
+ * Fallbacks gracefully on non-auth folder errors while propagating 401 auth errors cleanly.
  */
 
 const FOLDER_NAME = 'deskcanvas';
@@ -65,8 +65,19 @@ export function parseDriveApiError(status, rawError) {
 }
 
 /**
+ * Creates a structured Error object with HTTP status & auth flag for deterministic 401 retry
+ */
+export function createDriveError(status, rawError) {
+  const err = new Error(parseDriveApiError(status, rawError));
+  err.status = status;
+  err.isAuthError = status === 401;
+  return err;
+}
+
+/**
  * Searches for or creates the 'deskcanvas' folder in Google Drive.
- * If creation fails for any reason, gracefully returns null so file can be saved in root.
+ * Propagates HTTP 401 so callers can silently refresh expired tokens;
+ * falls back gracefully to null on non-auth errors so saving still succeeds in Drive root.
  */
 export async function getOrCreateDeskCanvasFolder(token) {
   if (!token) return null;
@@ -83,6 +94,11 @@ export async function getOrCreateDeskCanvasFolder(token) {
       },
     });
 
+    if (searchRes.status === 401) {
+      const errText = await searchRes.text();
+      throw createDriveError(401, errText);
+    }
+
     if (searchRes.ok) {
       const searchData = await searchRes.json();
       if (searchData.files && searchData.files.length > 0) {
@@ -92,6 +108,7 @@ export async function getOrCreateDeskCanvasFolder(token) {
       console.warn('Folder search response status:', searchRes.status);
     }
   } catch (err) {
+    if (err?.isAuthError || err?.status === 401) throw err;
     console.warn('Error searching for deskcanvas folder:', err);
   }
 
@@ -110,6 +127,11 @@ export async function getOrCreateDeskCanvasFolder(token) {
       }),
     });
 
+    if (createRes.status === 401) {
+      const errText = await createRes.text();
+      throw createDriveError(401, errText);
+    }
+
     if (createRes.ok) {
       const createdData = await createRes.json();
       return createdData.id;
@@ -118,6 +140,7 @@ export async function getOrCreateDeskCanvasFolder(token) {
       console.warn(`Folder creation notice (${createRes.status}):`, errText);
     }
   } catch (err) {
+    if (err?.isAuthError || err?.status === 401) throw err;
     console.warn('Error creating deskcanvas folder:', err);
   }
 
@@ -125,7 +148,8 @@ export async function getOrCreateDeskCanvasFolder(token) {
 }
 
 /**
- * Searches for existing deskcanvas_data.json inside deskcanvas folder (or anywhere in Drive)
+ * Searches for existing deskcanvas_data.json inside deskcanvas folder (or anywhere in Drive).
+ * Propagates HTTP 401 auth errors cleanly so token refresh retry runs instead of returning null.
  */
 async function findDriveFile(token, folderId) {
   if (!token) return null;
@@ -139,6 +163,11 @@ async function findDriveFile(token, folderId) {
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
+
+      if (response.status === 401) {
+        const errText = await response.text();
+        throw createDriveError(401, errText);
+      }
 
       if (response.ok) {
         const result = await response.json();
@@ -156,6 +185,11 @@ async function findDriveFile(token, folderId) {
       headers: { Authorization: `Bearer ${token}` },
     });
 
+    if (anyResponse.status === 401) {
+      const errText = await anyResponse.text();
+      throw createDriveError(401, errText);
+    }
+
     if (anyResponse.ok) {
       const anyResult = await anyResponse.json();
       if (anyResult.files && anyResult.files.length > 0) {
@@ -163,6 +197,7 @@ async function findDriveFile(token, folderId) {
       }
     }
   } catch (err) {
+    if (err?.isAuthError || err?.status === 401) throw err;
     console.warn('Error finding existing Drive file:', err);
   }
 
@@ -175,7 +210,10 @@ async function findDriveFile(token, folderId) {
 export async function saveToGoogleDrive(data, token, isEmergencyUnload = false) {
   if (!token) {
     if (isEmergencyUnload || isWindowUnloading) return { success: false, aborted: true };
-    throw new Error('유효한 구글 로그인 토큰이 없습니다. 다시 로그인해주세요.');
+    const err = new Error('유효한 구글 로그인 토큰이 없습니다. 다시 로그인해주세요.');
+    err.status = 401;
+    err.isAuthError = true;
+    throw err;
   }
 
   const timestamp = new Date().toISOString();
@@ -210,7 +248,7 @@ export async function saveToGoogleDrive(data, token, isEmergencyUnload = false) 
           return await createNewDriveFile(payload, folderId, token, isEmergencyUnload);
         }
         const err = await response.text();
-        throw new Error(parseDriveApiError(response.status, err));
+        throw createDriveError(response.status, err);
       }
 
       return {
@@ -256,7 +294,7 @@ async function createNewDriveFile(payload, folderId, token, isEmergencyUnload = 
     keepalive: isEmergencyUnload || isWindowUnloading,
   });
 
-  if (!createRes.ok && folderId) {
+  if (!createRes.ok && createRes.status !== 401 && folderId) {
     delete metadata.parents;
     createRes = await fetch(createUrl, {
       method: 'POST',
@@ -272,7 +310,7 @@ async function createNewDriveFile(payload, folderId, token, isEmergencyUnload = 
   if (!createRes.ok) {
     if (isEmergencyUnload || isWindowUnloading) return { success: false, aborted: true };
     const err = await createRes.text();
-    throw new Error(parseDriveApiError(createRes.status, err));
+    throw createDriveError(createRes.status, err);
   }
 
   const createdData = await createRes.json();
@@ -292,7 +330,7 @@ async function createNewDriveFile(payload, folderId, token, isEmergencyUnload = 
   if (!uploadRes.ok) {
     if (isEmergencyUnload || isWindowUnloading) return { success: false, aborted: true };
     const err = await uploadRes.text();
-    throw new Error(parseDriveApiError(uploadRes.status, err));
+    throw createDriveError(uploadRes.status, err);
   }
 
   return {
@@ -308,7 +346,10 @@ async function createNewDriveFile(payload, folderId, token, isEmergencyUnload = 
  */
 export async function loadFromGoogleDrive(token) {
   if (!token) {
-    throw new Error('유효한 구글 로그인 토큰이 없습니다.');
+    const err = new Error('유효한 구글 로그인 토큰이 없습니다.');
+    err.status = 401;
+    err.isAuthError = true;
+    throw err;
   }
 
   const folderId = await getOrCreateDeskCanvasFolder(token);
@@ -326,7 +367,7 @@ export async function loadFromGoogleDrive(token) {
 
   if (!response.ok) {
     const err = await response.text();
-    throw new Error(parseDriveApiError(response.status, err));
+    throw createDriveError(response.status, err);
   }
 
   return response.json();

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Check, ChevronUp, ChevronDown, CornerDownLeft } from 'lucide-react';
 import { COLOR_TAGS, getTagData } from '@/shared/constants/colors';
 
@@ -31,10 +31,20 @@ export const TodoSectionCard = ({
   onDeleteSection,
   onAddItem,
   onToggleItem,
+  onCyclePriority,
   onMoveItem,
   onDeleteItem,
 }) => {
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isColorPickerOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsColorPickerOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isColorPickerOpen]);
 
   const tag = getTagData(section.color || 'blue');
   const items = section.items || [];
@@ -72,8 +82,14 @@ export const TodoSectionCard = ({
             type="text"
             value={section.title}
             onChange={(e) => onUpdateTitle(section.id, e.target.value)}
+            onBlur={(e) => {
+              if (!e.target.value.trim()) {
+                onUpdateTitle(section.id, '새 섹션');
+              }
+            }}
+            placeholder="섹션 이름 입력..."
             aria-label="섹션 이름"
-            className="text-[12.5px] font-semibold text-zinc-100 bg-transparent border-b border-transparent hover:border-white/15 focus:border-[#5ea881]/60 px-1 py-0.5 rounded transition-colors w-full min-w-0 focus:outline-none"
+            className="text-[12.5px] font-semibold text-zinc-100 bg-transparent border-b border-transparent hover:border-white/15 focus:border-[#5ea881]/60 px-1 py-0.5 rounded transition-colors w-full min-w-0 focus:outline-none placeholder-zinc-600"
           />
         </div>
 
@@ -224,12 +240,15 @@ export const TodoSectionCard = ({
 
                 <div className="flex items-center gap-1 flex-shrink-0">
                   {item.priority && (
-                    <span
-                      className={`inline-flex items-center gap-1 text-[9.5px] font-medium px-1.5 py-0.5 rounded-md border ${priority.badgeClass}`}
+                    <button
+                      type="button"
+                      onClick={() => onCyclePriority?.(section.id, item.id)}
+                      title="클릭하여 우선순위 변경"
+                      className={`inline-flex items-center gap-1 text-[9.5px] font-medium px-1.5 py-0.5 rounded-md border transition-opacity hover:opacity-85 cursor-pointer ${priority.badgeClass}`}
                     >
                       <span className={`w-1 h-1 rounded-full ${priority.dotClass}`} />
                       <span>{priority.label}</span>
-                    </span>
+                    </button>
                   )}
 
                   <div className="hidden group-hover:flex group-focus-within:flex items-center ml-0.5">

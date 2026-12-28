@@ -7,6 +7,10 @@ import {
   formatMinutesToTime,
 } from '../utils/scheduleLayout';
 
+function getItemDays(item) {
+  return Array.isArray(item.days) && item.days.length > 0 ? item.days : [item.day];
+}
+
 /**
  * Encapsulates 4-way mouse drag-resize ('top' | 'bottom' | 'left' | 'right')
  * and empty-space drag-to-create interactions on the weekly timetable grid.
@@ -14,6 +18,7 @@ import {
 export function useScheduleInteractions({
   activeItems,
   startHour,
+  endHour = 24,
   layoutItemsRef,
   gridContainerRef,
   updateActiveSchedule,
@@ -25,6 +30,13 @@ export function useScheduleInteractions({
 
   const isActualDragRef = useRef(false);
   const justFinishedDraggingRef = useRef(false);
+  const dragCooldownTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (dragCooldownTimerRef.current) clearTimeout(dragCooldownTimerRef.current);
+    };
+  }, []);
 
   // Live 4-direction resizing
   useEffect(() => {
@@ -64,7 +76,7 @@ export function useScheduleInteractions({
         for (let d = resizing.initialStartDayIdx; d <= targetDay; d++) {
           const dKey = INDEX_TO_DAY[d];
           const collision = otherItems.some((other) => {
-            if (other.day !== dKey) return false;
+            if (!getItemDays(other).includes(dKey)) return false;
             const oStart = parseTimeToMinutes(other.start);
             const oEnd = parseTimeToMinutes(other.end);
             return resizing.currentStartM < oEnd && resizing.currentEndM > oStart;
@@ -89,7 +101,7 @@ export function useScheduleInteractions({
         for (let d = targetDay; d <= resizing.initialEndDayIdx; d++) {
           const dKey = INDEX_TO_DAY[d];
           const collision = otherItems.some((other) => {
-            if (other.day !== dKey) return false;
+            if (!getItemDays(other).includes(dKey)) return false;
             const oStart = parseTimeToMinutes(other.start);
             const oEnd = parseTimeToMinutes(other.end);
             return resizing.currentStartM < oEnd && resizing.currentEndM > oStart;
@@ -108,7 +120,8 @@ export function useScheduleInteractions({
     const handleMouseUp = () => {
       if (isActualDragRef.current && resizing) {
         justFinishedDraggingRef.current = true;
-        setTimeout(() => {
+        if (dragCooldownTimerRef.current) clearTimeout(dragCooldownTimerRef.current);
+        dragCooldownTimerRef.current = setTimeout(() => {
           justFinishedDraggingRef.current = false;
         }, 250);
 
@@ -228,8 +241,13 @@ export function useScheduleInteractions({
     let maxAllowedEndM = 24 * 60;
 
     otherItems.forEach((other) => {
-      const otherDayIdx = DAY_INDEX[other.day];
-      if (otherDayIdx !== undefined && otherDayIdx >= startDay && otherDayIdx <= endDay) {
+      const otherDayIndices = getItemDays(other)
+        .map((dk) => DAY_INDEX[dk])
+        .filter((idx) => idx !== undefined);
+      const overlapsSpan = otherDayIndices.some(
+        (otherDayIdx) => otherDayIdx >= startDay && otherDayIdx <= endDay
+      );
+      if (overlapsSpan) {
         const oStart = parseTimeToMinutes(other.start, 0);
         const oEnd = parseTimeToMinutes(other.end, 24 * 60);
 
@@ -277,12 +295,10 @@ export function useScheduleInteractions({
     const rect = e.currentTarget.getBoundingClientRect();
     const relativeY = e.clientY - rect.top;
     const clickHourFloat = relativeY / HOUR_HEIGHT;
+    const maxStartMinutes = Math.min(23 * 60 + 30, Math.max(startHour * 60, endHour * 60 - 30));
     const clickMinutes = Math.min(
-      23 * 60 + 30,
-      Math.max(
-        startHour * 60,
-        startHour * 60 + Math.floor(clickHourFloat * 2) * 30
-      )
+      maxStartMinutes,
+      Math.max(startHour * 60, startHour * 60 + Math.floor(clickHourFloat * 2) * 30)
     );
 
     const dayIdx = DAY_INDEX[dayKey];

@@ -55,26 +55,36 @@ export const ScheduleToolbar = ({
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#14161c] border border-white/[0.07] text-zinc-400 font-mono tabular-nums">
           <Clock className="w-3 h-3 text-zinc-500 flex-shrink-0" />
           <select
-            aria-label="시작 시간"
+            aria-label="표시 시작 시간"
             value={startHour}
             onChange={(e) => onStartHourChange(e.target.value)}
             className="bg-transparent text-zinc-200 text-[11.5px] focus:outline-none cursor-pointer hover:text-white"
           >
             {Array.from({ length: 24 }, (_, i) => i).map((h) => (
-              <option key={h} value={h} className="bg-[#15161c] text-zinc-200">
+              <option
+                key={h}
+                value={h}
+                disabled={h >= endHour}
+                className="bg-[#15161c] text-zinc-200 disabled:text-zinc-600"
+              >
                 {String(h).padStart(2, '0')}:00
               </option>
             ))}
           </select>
           <span className="text-zinc-600">–</span>
           <select
-            aria-label="종료 시간"
+            aria-label="표시 종료 시간"
             value={endHour}
             onChange={(e) => onEndHourChange(e.target.value)}
             className="bg-transparent text-zinc-200 text-[11.5px] focus:outline-none cursor-pointer hover:text-white"
           >
             {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
-              <option key={h} value={h} className="bg-[#15161c] text-zinc-200">
+              <option
+                key={h}
+                value={h}
+                disabled={h <= startHour}
+                className="bg-[#15161c] text-zinc-200 disabled:text-zinc-600"
+              >
                 {String(h).padStart(2, '0')}:00
               </option>
             ))}

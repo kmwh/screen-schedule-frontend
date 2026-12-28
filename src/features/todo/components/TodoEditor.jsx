@@ -20,6 +20,7 @@ export const TodoEditor = ({
   const [itemInputs, setItemInputs] = useState({});
   const [itemPriorities, setItemPriorities] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isSampleConfirmOpen, setIsSampleConfirmOpen] = useState(false);
 
   const sections = todoData.sections || [];
   const totalItemCount = sections.reduce((acc, s) => acc + (s.items?.length || 0), 0);
@@ -141,6 +142,31 @@ export const TodoEditor = ({
     setTodoData({ ...todoData, sections: updated });
   };
 
+  const handleCycleItemPriority = (sectionId, itemId) => {
+    const nextMap = { high: 'medium', medium: 'low', low: 'high' };
+    const updated = sections.map((sec) => {
+      if (sec.id !== sectionId) return sec;
+      return {
+        ...sec,
+        items: sec.items.map((it) =>
+          it.id === itemId
+            ? { ...it, priority: nextMap[it.priority || 'medium'] || 'medium' }
+            : it
+        ),
+      };
+    });
+    setTodoData({ ...todoData, sections: updated });
+  };
+
+  const handleLoadSampleClick = () => {
+    if (sections.length > 0 && totalItemCount > 0) {
+      setIsSampleConfirmOpen(true);
+      return;
+    }
+    setTodoData(DEFAULT_TODO_DATA);
+    onNotify?.({ message: '샘플 할 일 목록을 불러왔습니다.', type: 'success' });
+  };
+
   const handleClearCompleted = () => {
     if (completedItemCount === 0) return;
     const updated = sections.map((sec) => ({
@@ -163,10 +189,7 @@ export const TodoEditor = ({
         totalItemCount={totalItemCount}
         completedItemCount={completedItemCount}
         onStartAddSection={() => setIsAddingSection(true)}
-        onLoadSample={() => {
-          setTodoData(DEFAULT_TODO_DATA);
-          onNotify?.({ message: '샘플 할 일 목록을 불러왔습니다.', type: 'success' });
-        }}
+        onLoadSample={handleLoadSampleClick}
         onClearCompleted={handleClearCompleted}
         onSaveTodo={onSaveTodo}
         onLoadTodo={onLoadTodo}
@@ -304,6 +327,7 @@ export const TodoEditor = ({
                 onDeleteSection={handleRequestDeleteSection}
                 onAddItem={handleAddItem}
                 onToggleItem={handleToggleItem}
+                onCyclePriority={handleCycleItemPriority}
                 onMoveItem={handleMoveItem}
                 onDeleteItem={handleDeleteItem}
               />
@@ -323,6 +347,19 @@ export const TodoEditor = ({
         confirmLabel="섹션 삭제"
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDeleteSection}
+      />
+
+      <ConfirmModal
+        isOpen={isSampleConfirmOpen}
+        title="샘플 할 일 불러오기"
+        description="현재 작성 중인 할 일 섹션과 항목들이 모두 샘플 데이터로 교체됩니다. 계속 진행하시겠습니까?"
+        confirmLabel="샘플로 교체"
+        tone="default"
+        onClose={() => setIsSampleConfirmOpen(false)}
+        onConfirm={() => {
+          setTodoData(DEFAULT_TODO_DATA);
+          onNotify?.({ message: '샘플 할 일 목록을 불러왔습니다.', type: 'success' });
+        }}
       />
     </div>
   );

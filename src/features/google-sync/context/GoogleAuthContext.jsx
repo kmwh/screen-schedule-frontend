@@ -18,6 +18,17 @@ const GoogleAuthContext = createContext(null);
 
 const LAST_SYNCED_KEY = 'deskcanvas_last_drive_sync';
 
+function isAuthFailure(err) {
+  return Boolean(
+    err?.isAuthError ||
+      err?.status === 401 ||
+      (err?.message &&
+        (err.message.includes('401') ||
+          err.message.includes('토큰이 만료') ||
+          err.message.includes('토큰이 없습니다')))
+  );
+}
+
 export const GoogleAuthProvider = ({ children }) => {
   const [clientId, setClientIdState] = useState(() => getStoredClientId());
   const [user, setUser] = useState(() => getStoredUser());
@@ -26,12 +37,22 @@ export const GoogleAuthProvider = ({ children }) => {
   const [authModalReason, setAuthModalReason] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
-  const [lastSavedTime, setLastSavedTime] = useState(() =>
-    localStorage.getItem(LAST_SYNCED_KEY) || null
-  );
+  const [lastSavedTime, setLastSavedTime] = useState(() => {
+    try {
+      return localStorage.getItem(LAST_SYNCED_KEY) || null;
+    } catch {
+      return null;
+    }
+  });
 
   const savedTimerRef = useRef(null);
   const refreshingPromiseRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   const updateClientId = useCallback((newId) => {
     saveStoredClientId(newId);
@@ -97,23 +118,30 @@ export const GoogleAuthProvider = ({ children }) => {
     return () => clearInterval(interval);
   }, [user, refreshAccessToken]);
 
-  const ensureValidToken = useCallback(async () => {
-    if (token && !isTokenExpired(60)) {
-      return token;
-    }
-
-    if (user) {
-      try {
-        const refreshedToken = await refreshAccessToken(true);
-        if (refreshedToken) return refreshedToken;
-      } catch (err) {
-        console.warn('[GoogleAuth] Silent token renewal failed:', err);
+  const ensureValidToken = useCallback(
+    async (reason = 'save', suppressModal = false) => {
+      if (token && !isTokenExpired(60)) {
+        return token;
       }
-    }
 
-    openAuthModal('save');
-    throw new Error('구글 로그인이 필요하거나 세션이 만료되었습니다.');
-  }, [token, user, refreshAccessToken, openAuthModal]);
+      if (user) {
+        try {
+          const refreshedToken = await refreshAccessToken(true);
+          if (refreshedToken) return refreshedToken;
+        } catch (err) {
+          console.warn('[GoogleAuth] Silent token renewal failed:', err);
+        }
+      }
+
+      if (!suppressModal) {
+        openAuthModal(reason);
+      }
+      const authErr = new Error('구글 로그인이 필요하거나 세션이 만료되었습니다.');
+      authErr.isAuthRequired = true;
+      throw authErr;
+    },
+    [token, user, refreshAccessToken, openAuthModal]
+  );
 
   const handleGoogleLogin = useCallback(
     async (overrideClientId) => {
@@ -144,13 +172,7 @@ export const GoogleAuthProvider = ({ children }) => {
 
   const saveToDrive = useCallback(
     async (data, isEmergencyUnload = false) => {
-      let activeToken;
-      try {
-        activeToken = await ensureValidToken();
-      } catch (err) {
-        if (!isEmergencyUnload) openAuthModal('save');
-        throw err;
-      }
+      const activeToken = await ensureValidToken('save', isEmergencyUnload);
 
       setIsSyncing(true);
       setSyncStatus('saving');
@@ -159,7 +181,7 @@ export const GoogleAuthProvider = ({ children }) => {
         try {
           result = await saveToGoogleDrive(data, activeToken, isEmergencyUnload);
         } catch (err) {
-          if (err.message && err.message.includes('401')) {
+          if (!isEmergencyUnload && isAuthFailure(err)) {
             const freshToken = await refreshAccessToken(true);
             result = await saveToGoogleDrive(data, freshToken, isEmergencyUnload);
           } else {
@@ -172,7 +194,11 @@ export const GoogleAuthProvider = ({ children }) => {
           minute: '2-digit',
         });
         setLastSavedTime(formattedTime);
-        localStorage.setItem(LAST_SYNCED_KEY, formattedTime);
+        try {
+          localStorage.setItem(LAST_SYNCED_KEY, formattedTime);
+        } catch {
+          // Ignore storage restriction errors
+        }
         setSyncStatus('saved');
 
         if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
@@ -183,7 +209,7 @@ export const GoogleAuthProvider = ({ children }) => {
         return result;
       } catch (err) {
         setSyncStatus('error');
-        if (err.message && (err.message.includes('401') || err.message.includes('토큰이 없습니다'))) {
+        if (!isEmergencyUnload && isAuthFailure(err)) {
           openAuthModal('save');
         }
         throw err;
@@ -195,13 +221,7 @@ export const GoogleAuthProvider = ({ children }) => {
   );
 
   const loadFromDrive = useCallback(async () => {
-    let activeToken;
-    try {
-      activeToken = await ensureValidToken();
-    } catch (err) {
-      openAuthModal('load');
-      throw err;
-    }
+    const activeToken = await ensureValidToken('load', false);
 
     setIsSyncing(true);
     setSyncStatus('saving');
@@ -210,7 +230,7 @@ export const GoogleAuthProvider = ({ children }) => {
       try {
         data = await loadFromGoogleDrive(activeToken);
       } catch (err) {
-        if (err.message && err.message.includes('401')) {
+        if (isAuthFailure(err)) {
           const freshToken = await refreshAccessToken(true);
           data = await loadFromGoogleDrive(freshToken);
         } else {
@@ -222,7 +242,7 @@ export const GoogleAuthProvider = ({ children }) => {
       return data;
     } catch (err) {
       setSyncStatus('error');
-      if (err.message && (err.message.includes('401') || err.message.includes('토큰이 없습니다'))) {
+      if (isAuthFailure(err)) {
         openAuthModal('load');
       }
       throw err;

@@ -27,8 +27,20 @@ export const downloadWallpaperAsPng = async (
     throw new Error('Export element not found');
   }
 
-  // Small delay to ensure CSS styles & webfonts are settled
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  // Ensure webfonts are loaded before capturing so exported PNG matches preview typography
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    } catch {
+      // Proceed even if font readiness check fails in constrained environments
+    }
+  }
+
+  // Small settle delay for layout and paint
+  await new Promise((resolve) => setTimeout(resolve, 120));
 
   try {
     const dataUrl = await toPng(element, {

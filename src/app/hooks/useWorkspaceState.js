@@ -4,16 +4,41 @@ import { DEFAULT_SCHEDULE_DATA, normalizeScheduleData } from '@/features/schedul
 import { DEFAULT_TODO_DATA } from '@/features/todo';
 import { DEFAULT_STYLE_SETTINGS } from '@/features/wallpaper';
 
+function normalizeMode(raw) {
+  return raw === 'weekly' || raw === 'todo' ? raw : 'weekly';
+}
+
+function normalizeTab(raw) {
+  return raw === 'edit' || raw === 'preview' ? raw : 'edit';
+}
+
+function normalizeTodoData(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.sections)) {
+    return DEFAULT_TODO_DATA;
+  }
+  return {
+    ...raw,
+    sections: raw.sections
+      .filter((sec) => sec && typeof sec === 'object')
+      .map((sec, idx) => ({
+        id: sec.id || `sec-${idx + 1}`,
+        title: typeof sec.title === 'string' ? sec.title : `섹션 ${idx + 1}`,
+        color: sec.color || 'blue',
+        items: Array.isArray(sec.items) ? sec.items.filter(Boolean) : [],
+      })),
+  };
+}
+
 /**
  * Manages persisted workspace state (navigation, schedule, todo, styleSettings)
  * with lazy localStorage initialization and automatic local persistence.
  */
 export function useWorkspaceState() {
   const [activeMode, setActiveMode] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.ACTIVE_NAV, 'weekly')
+    normalizeMode(loadFromStorage(STORAGE_KEYS.ACTIVE_NAV, 'weekly'))
   );
   const [activeTab, setActiveTab] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.ACTIVE_TAB, 'edit')
+    normalizeTab(loadFromStorage(STORAGE_KEYS.ACTIVE_TAB, 'edit'))
   );
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -21,11 +46,13 @@ export function useWorkspaceState() {
     normalizeScheduleData(loadFromStorage(STORAGE_KEYS.SCHEDULE, DEFAULT_SCHEDULE_DATA))
   );
   const [todoData, setTodoData] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.TODO, DEFAULT_TODO_DATA)
+    normalizeTodoData(loadFromStorage(STORAGE_KEYS.TODO, DEFAULT_TODO_DATA))
   );
   const [styleSettings, setStyleSettings] = useState(() => {
     const loaded = loadFromStorage(STORAGE_KEYS.STYLE, DEFAULT_STYLE_SETTINGS);
-    return { ...DEFAULT_STYLE_SETTINGS, ...loaded };
+    return loaded && typeof loaded === 'object'
+      ? { ...DEFAULT_STYLE_SETTINGS, ...loaded }
+      : { ...DEFAULT_STYLE_SETTINGS };
   });
 
   useEffect(() => {
@@ -49,14 +76,14 @@ export function useWorkspaceState() {
   }, [styleSettings]);
 
   const hydrateFromCloud = useCallback((data) => {
-    if (!data) return;
+    if (!data || typeof data !== 'object') return;
     if (data.scheduleData) {
       setScheduleData(normalizeScheduleData(data.scheduleData));
     }
     if (data.todoData) {
-      setTodoData(data.todoData);
+      setTodoData(normalizeTodoData(data.todoData));
     }
-    if (data.styleSettings) {
+    if (data.styleSettings && typeof data.styleSettings === 'object') {
       setStyleSettings({ ...DEFAULT_STYLE_SETTINGS, ...data.styleSettings });
     }
   }, []);

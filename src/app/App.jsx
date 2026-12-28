@@ -38,7 +38,11 @@ export function App() {
   const exportRef = useRef(null);
 
   const handleNotify = useCallback((notification) => {
-    setToast(notification);
+    if (!notification) {
+      setToast(null);
+      return;
+    }
+    setToast({ ...notification, id: Date.now() + Math.random() });
   }, []);
 
   const { handleSaveToDrive, handleLoadFromDrive } = useDriveAutoSync({
@@ -91,7 +95,7 @@ export function App() {
 
   const handleDownload = async () => {
     if (!exportRef.current) {
-      setToast({
+      handleNotify({
         message: '캔버스를 준비하는 중입니다. 잠시 후 다시 시도해주세요.',
         type: 'error',
       });
@@ -108,13 +112,13 @@ export function App() {
         prefix
       );
 
-      setToast({
+      handleNotify({
         message: `배경화면이 성공적으로 다운로드되었습니다! (${filename})`,
         type: 'success',
       });
     } catch (err) {
       console.error('Download error:', err);
-      setToast({
+      handleNotify({
         message: '이미지 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.',
         type: 'error',
       });
@@ -125,7 +129,7 @@ export function App() {
 
   const handleResetConfirm = () => {
     resetWorkspace();
-    setToast({
+    handleNotify({
       message: '모든 워크스페이스 데이터가 초기 기본값으로 복원되었습니다.',
       type: 'info',
     });
@@ -213,6 +217,7 @@ export function App() {
       />
 
       <Toast
+        toastKey={toast?.id}
         message={toast?.message}
         type={toast?.type}
         onClose={() => setToast(null)}

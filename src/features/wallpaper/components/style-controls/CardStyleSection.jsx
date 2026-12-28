@@ -1,6 +1,6 @@
 import React from 'react';
 import { CreditCard, Sparkles, Check } from 'lucide-react';
-import { isValidHex } from '@/shared/utils/colorUtils';
+import { isDarkColor, isValidHex } from '@/shared/utils/colorUtils';
 import { EYE_COMFORT_CARD_COLORS } from '../../constants';
 import { SectionCard } from './SectionCard';
 
@@ -18,6 +18,19 @@ export const CardStyleSection = ({ styleSettings, onUpdate }) => {
   const currentOpacity = styleSettings.cardOpacity ?? styleSettings.glassOpacity ?? 75;
   const currentBlur = styleSettings.glassBlur ?? 16;
 
+  const updateCardColor = (hex) => {
+    if (isValidHex(hex)) {
+      onUpdate({
+        cardBgColor: hex,
+        borderColor: isDarkColor(hex)
+          ? 'rgba(255, 255, 255, 0.08)'
+          : 'rgba(60, 50, 40, 0.09)',
+      });
+    } else {
+      onUpdate({ cardBgColor: hex });
+    }
+  };
+
   return (
     <SectionCard title="카드 & 타이포그래피" icon={CreditCard}>
       <div className="space-y-2.5">
@@ -28,7 +41,7 @@ export const CardStyleSection = ({ styleSettings, onUpdate }) => {
               type="color"
               aria-label="카드 배경 색상 선택"
               value={isValidHex(styleSettings.cardBgColor) ? styleSettings.cardBgColor : '#16211c'}
-              onChange={(e) => onUpdate({ cardBgColor: e.target.value })}
+              onChange={(e) => updateCardColor(e.target.value)}
               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
             />
             <span
@@ -40,7 +53,7 @@ export const CardStyleSection = ({ styleSettings, onUpdate }) => {
             type="text"
             aria-label="카드 배경 HEX 코드"
             value={styleSettings.cardBgColor || '#16211c'}
-            onChange={(e) => onUpdate({ cardBgColor: e.target.value })}
+            onChange={(e) => updateCardColor(e.target.value)}
             placeholder="#16211c"
             className="flex-1 px-2.5 py-1.5 rounded-xl bg-white/[0.03] border border-white/[0.09] text-zinc-100 font-mono text-xs focus:outline-none focus:border-[#5ea881]/60"
           />
@@ -62,11 +75,24 @@ export const CardStyleSection = ({ styleSettings, onUpdate }) => {
             {EYE_COMFORT_CARD_COLORS.map((color) => {
               const isSelected =
                 styleSettings.cardBgColor?.toLowerCase() === color.hex.toLowerCase();
-              return (
+              const updateCardColor = (hex) => {
+    if (isValidHex(hex)) {
+      onUpdate({
+        cardBgColor: hex,
+        borderColor: isDarkColor(hex)
+          ? 'rgba(255, 255, 255, 0.08)'
+          : 'rgba(60, 50, 40, 0.09)',
+      });
+    } else {
+      onUpdate({ cardBgColor: hex });
+    }
+  };
+
+  return (
                 <button
                   key={color.id}
                   type="button"
-                  onClick={() => onUpdate({ cardBgColor: color.hex })}
+                  onClick={() => updateCardColor(color.hex)}
                   className={`w-full aspect-square rounded-xl transition-transform hover:scale-110 flex items-center justify-center relative cursor-pointer shadow-sm ${
                     isSelected
                       ? 'ring-2 ring-[#71cf9d] ring-offset-2 ring-offset-[#14161c] scale-105'
@@ -185,7 +211,20 @@ export const CardStyleSection = ({ styleSettings, onUpdate }) => {
             { label: '크게', val: '3xl', corner: 'rounded-xl' },
           ].map((r) => {
             const isSelected = (styleSettings.borderRadius || 'xl') === r.val;
-            return (
+            const updateCardColor = (hex) => {
+    if (isValidHex(hex)) {
+      onUpdate({
+        cardBgColor: hex,
+        borderColor: isDarkColor(hex)
+          ? 'rgba(255, 255, 255, 0.08)'
+          : 'rgba(60, 50, 40, 0.09)',
+      });
+    } else {
+      onUpdate({ cardBgColor: hex });
+    }
+  };
+
+  return (
               <button
                 key={r.val}
                 type="button"

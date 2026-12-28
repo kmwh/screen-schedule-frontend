@@ -114,6 +114,7 @@ export const ScheduleEditor = ({
   } = useScheduleInteractions({
     activeItems,
     startHour,
+    endHour,
     layoutItemsRef,
     gridContainerRef,
     updateActiveSchedule,
