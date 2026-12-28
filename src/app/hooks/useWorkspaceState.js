@@ -61,6 +61,12 @@ export function useWorkspaceState() {
     }
   }, []);
 
+  const resetWorkspace = useCallback(() => {
+    setScheduleData(normalizeScheduleData(DEFAULT_SCHEDULE_DATA));
+    setTodoData(DEFAULT_TODO_DATA);
+    setStyleSettings({ ...DEFAULT_STYLE_SETTINGS });
+  }, []);
+
   return {
     activeMode,
     setActiveMode,
@@ -75,5 +81,6 @@ export function useWorkspaceState() {
     styleSettings,
     setStyleSettings,
     hydrateFromCloud,
+    resetWorkspace,
   };
 }

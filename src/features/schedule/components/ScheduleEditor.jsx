@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
+import { ConfirmModal } from '@/shared/components/ConfirmModal';
 import { HOUR_HEIGHT } from '../constants';
 import {
   INDEX_TO_DAY,
@@ -19,6 +20,7 @@ export const ScheduleEditor = ({
   setScheduleData,
   onSaveSchedule,
   onLoadSchedule,
+  onNotify,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
@@ -34,6 +36,13 @@ export const ScheduleEditor = ({
     isOpen: false,
     scheduleId: null,
     name: '',
+  });
+  const [confirmState, setConfirmState] = useState({
+    isOpen: false,
+    title: '',
+    description: '',
+    confirmLabel: '삭제',
+    onConfirm: null,
   });
 
   const gridContainerRef = useRef(null);
@@ -154,6 +163,7 @@ export const ScheduleEditor = ({
     });
     setCreateModalOpen(false);
     setNewScheduleName('');
+    onNotify?.({ message: `'${title}' 스케줄을 생성했습니다.`, type: 'success' });
   };
 
   const handleDuplicateSchedule = (scheduleId) => {
@@ -179,6 +189,7 @@ export const ScheduleEditor = ({
       newSchedules.splice(targetIndex + 1, 0, duplicated);
       return { ...norm, activeScheduleId: newId, schedules: newSchedules };
     });
+    onNotify?.({ message: `'${duplicated.name}' 스케줄을 복제했습니다.`, type: 'success' });
   };
 
   const handleRenameSubmit = (e) => {
@@ -200,21 +211,27 @@ export const ScheduleEditor = ({
 
   const handleDeleteSchedule = (scheduleId) => {
     if (schedules.length <= 1) {
-      alert('최소 1개의 스케줄이 유지되어야 합니다.');
+      onNotify?.({ message: '최소 1개의 스케줄이 유지되어야 합니다.', type: 'error' });
       return;
     }
     const target = schedules.find((s) => s.id === scheduleId);
-    if (!window.confirm(`'${target?.name || '선택한'}' 스케줄을 삭제하시겠습니까?`)) {
-      return;
-    }
-    setScheduleData((prev) => {
-      const norm = normalizeScheduleData(prev);
-      const remaining = norm.schedules.filter((s) => s.id !== scheduleId);
-      const nextActiveId =
-        norm.activeScheduleId === scheduleId
-          ? remaining[0]?.id || 'default'
-          : norm.activeScheduleId;
-      return { ...norm, activeScheduleId: nextActiveId, schedules: remaining };
+    setConfirmState({
+      isOpen: true,
+      title: '스케줄 삭제',
+      description: `'${target?.name || '선택한'}' 스케줄과 포함된 일정(${(target?.items || []).length}개)을 삭제하시겠습니까?`,
+      confirmLabel: '스케줄 삭제',
+      onConfirm: () => {
+        setScheduleData((prev) => {
+          const norm = normalizeScheduleData(prev);
+          const remaining = norm.schedules.filter((s) => s.id !== scheduleId);
+          const nextActiveId =
+            norm.activeScheduleId === scheduleId
+              ? remaining[0]?.id || 'default'
+              : norm.activeScheduleId;
+          return { ...norm, activeScheduleId: nextActiveId, schedules: remaining };
+        });
+        onNotify?.({ message: `'${target?.name || '선택한'}' 스케줄을 삭제했습니다.`, type: 'info' });
+      },
     });
   };
 
@@ -244,14 +261,22 @@ export const ScheduleEditor = ({
   };
 
   const handleClearAll = () => {
-    if (window.confirm(`'${activeSchedule.name}' 스케줄의 모든 일정을 삭제하시겠습니까?`)) {
-      updateActiveSchedule({ items: [] });
-    }
+    if (activeItems.length === 0) return;
+    setConfirmState({
+      isOpen: true,
+      title: '모든 일정 비우기',
+      description: `'${activeSchedule.name}' 스케줄의 일정 ${activeItems.length}개를 모두 삭제하시겠습니까?`,
+      confirmLabel: '모두 비우기',
+      onConfirm: () => {
+        updateActiveSchedule({ items: [] });
+        onNotify?.({ message: `'${activeSchedule.name}'의 일정을 모두 비웠습니다.`, type: 'info' });
+      },
+    });
   };
 
   return (
     <div
-      className={`flex-1 flex flex-col h-full bg-[#18191e] overflow-hidden select-none ${
+      className={`flex-1 flex flex-col h-full min-w-0 bg-[#0b0c0f] overflow-hidden select-none ${
         resizing
           ? resizing.direction === 'left' || resizing.direction === 'right'
             ? 'cursor-ew-resize'
@@ -341,6 +366,15 @@ export const ScheduleEditor = ({
         onNameChange={(name) => setRenameModalData((prev) => ({ ...prev, name }))}
         onClose={() => setRenameModalData({ isOpen: false, scheduleId: null, name: '' })}
         onSubmit={handleRenameSubmit}
+      />
+
+      <ConfirmModal
+        isOpen={confirmState.isOpen}
+        title={confirmState.title}
+        description={confirmState.description}
+        confirmLabel={confirmState.confirmLabel}
+        onClose={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
+        onConfirm={confirmState.onConfirm}
       />
     </div>
   );

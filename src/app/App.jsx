@@ -1,6 +1,7 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { Toast } from '@/shared/components/Toast';
-import { ScheduleEditor } from '@/features/schedule';
+import { ResetModal } from '@/shared/components/ResetModal';
+import { ScheduleEditor, getActiveSchedule } from '@/features/schedule';
 import { TodoEditor } from '@/features/todo';
 import {
   CanvasPreview,
@@ -28,9 +29,11 @@ export function App() {
     styleSettings,
     setStyleSettings,
     hydrateFromCloud,
+    resetWorkspace,
   } = useWorkspaceState();
 
   const [isExporting, setIsExporting] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const exportRef = useRef(null);
 
@@ -45,6 +48,46 @@ export function App() {
     onHydrate: hydrateFromCloud,
     onNotify: handleNotify,
   });
+
+  // Global keyboard shortcuts (Linear / Figma ergonomics)
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const target = e.target;
+      const isEditable =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (isEditable || !e.altKey || e.ctrlKey || e.metaKey) return;
+
+      if (e.key === '1') {
+        e.preventDefault();
+        setActiveMode('weekly');
+      } else if (e.key === '2') {
+        e.preventDefault();
+        setActiveMode('todo');
+      } else if (e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setActiveTab((prev) => (prev === 'edit' ? 'preview' : 'edit'));
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [setActiveMode, setActiveTab]);
+
+  // Derived workspace metrics (no cascading state)
+  const activeSchedule = getActiveSchedule(scheduleData);
+  const activeScheduleCount = (activeSchedule?.items || []).length;
+  const todoSections = todoData?.sections || [];
+  const todoTotalCount = todoSections.reduce((sum, s) => sum + (s.items?.length || 0), 0);
+  const todoCompletedCount = todoSections.reduce(
+    (sum, s) => sum + (s.items || []).filter((i) => i.completed).length,
+    0
+  );
+  const todoRemainingCount = Math.max(0, todoTotalCount - todoCompletedCount);
 
   const handleDownload = async () => {
     if (!exportRef.current) {
@@ -80,27 +123,41 @@ export function App() {
     }
   };
 
+  const handleResetConfirm = () => {
+    resetWorkspace();
+    setToast({
+      message: '모든 워크스페이스 데이터가 초기 기본값으로 복원되었습니다.',
+      type: 'info',
+    });
+  };
+
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0e0f12] text-zinc-200 antialiased">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#0b0c0f] text-zinc-200 antialiased">
       <Sidebar
         activeMode={activeMode}
         setActiveMode={setActiveMode}
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
+        scheduleItemCount={activeScheduleCount}
+        todoRemainingCount={todoRemainingCount}
+        onOpenReset={() => setIsResetModalOpen(true)}
       />
 
-      <div className="flex-1 flex flex-col h-full overflow-hidden">
+      <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
         <Header
           activeMode={activeMode}
           activeTab={activeTab}
           setActiveTab={setActiveTab}
+          activeScheduleName={activeSchedule?.name}
+          todoCompletedCount={todoCompletedCount}
+          todoTotalCount={todoTotalCount}
           onDownload={handleDownload}
           isExporting={isExporting}
           resolutionWidth={styleSettings.resolutionWidth}
           resolutionHeight={styleSettings.resolutionHeight}
         />
 
-        <main className="flex-1 flex overflow-hidden">
+        <main className="flex-1 flex min-h-0 overflow-hidden">
           {activeTab === 'edit' ? (
             activeMode === 'weekly' ? (
               <ScheduleEditor
@@ -108,6 +165,7 @@ export function App() {
                 setScheduleData={setScheduleData}
                 onSaveSchedule={handleSaveToDrive}
                 onLoadSchedule={handleLoadFromDrive}
+                onNotify={handleNotify}
               />
             ) : (
               <TodoEditor
@@ -115,14 +173,16 @@ export function App() {
                 setTodoData={setTodoData}
                 onSaveTodo={handleSaveToDrive}
                 onLoadTodo={handleLoadFromDrive}
+                onNotify={handleNotify}
               />
             )
           ) : (
-            <div className="flex-1 flex h-full overflow-hidden">
+            <div className="flex-1 flex h-full min-w-0 overflow-hidden">
               <StyleControls
                 mode={activeMode}
                 styleSettings={styleSettings}
                 setStyleSettings={setStyleSettings}
+                onNotify={handleNotify}
               />
               <CanvasPreview
                 mode={activeMode}
@@ -145,6 +205,12 @@ export function App() {
       />
 
       <GoogleAuthModal />
+
+      <ResetModal
+        isOpen={isResetModalOpen}
+        onClose={() => setIsResetModalOpen(false)}
+        onConfirm={handleResetConfirm}
+      />
 
       <Toast
         message={toast?.message}

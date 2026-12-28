@@ -1,23 +1,23 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { ZoomIn, ZoomOut, RotateCcw, Move, Maximize2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCcw, GripHorizontal, Maximize2, Monitor } from 'lucide-react';
 import { calculateWidgetBounds } from '../utils/widgetLayout';
 import { CanvasWallpaperContent } from './CanvasWallpaperContent';
 
 const WORKSPACE_BG = {
   light: {
-    backgroundColor: '#dedad2',
+    backgroundColor: '#d9d5cd',
     backgroundImage:
-      'radial-gradient(circle at 1px 1px, rgba(60, 50, 40, 0.12) 1px, transparent 0)',
+      'radial-gradient(circle at 1px 1px, rgba(50, 44, 36, 0.14) 1px, transparent 0)',
   },
   dark: {
-    backgroundColor: '#16171b',
+    backgroundColor: '#0e0f13',
     backgroundImage:
-      'radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.05) 1px, transparent 0)',
+      'radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.055) 1px, transparent 0)',
   },
   gray: {
-    backgroundColor: '#23252d',
+    backgroundColor: '#1a1c23',
     backgroundImage: `
-      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.08) 1px, transparent 0),
+      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.085) 1px, transparent 0),
       linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
       linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px)
     `,
@@ -57,8 +57,8 @@ export const CanvasPreview = ({
   const calculateScale = useCallback(() => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const availableWidth = Math.max(rect.width - 48, 200);
-    const availableHeight = Math.max(rect.height - 48, 150);
+    const availableWidth = Math.max(rect.width - 72, 200);
+    const availableHeight = Math.max(rect.height - 108, 150);
     const fitScale = Math.min(availableWidth / canvasWidth, availableHeight / canvasHeight);
     setScale(fitScale * zoomMultiplier);
   }, [canvasWidth, canvasHeight, zoomMultiplier]);
@@ -133,10 +133,14 @@ export const CanvasPreview = ({
         const rangeX = ref.availableW - ref.actualWidth;
         const rangeY = ref.availableH - ref.actualHeight;
 
-        const newPosX =
+        let newPosX =
           rangeX > 0 ? Math.round(((newLeft - ref.marginX) / rangeX) * 100) : 50;
-        const newPosY =
+        let newPosY =
           rangeY > 0 ? Math.round(((newTop - ref.marginY) / rangeY) * 100) : 50;
+
+        // Subtle magnetic center snap within ±1%
+        if (Math.abs(newPosX - 50) <= 1) newPosX = 50;
+        if (Math.abs(newPosY - 50) <= 1) newPosY = 50;
 
         setStyleSettings((prev) => ({
           ...prev,
@@ -181,102 +185,49 @@ export const CanvasPreview = ({
     };
   }, [isDragging, isResizing, setStyleSettings]);
 
+  const posX = styleSettings.widgetPosX ?? 50;
+  const posY = styleSettings.widgetPosY ?? 50;
+  const isCenteredX = isDragging && posX === 50;
+  const isCenteredY = isDragging && posY === 50;
+  // Keep preview-only overlay handles comfortably readable regardless of canvas zoom/resolution
+  const overlayScale = Math.min(3.5, Math.max(baseScale, 0.95 / Math.max(scale, 0.28)));
+
   return (
-    <div className="relative flex-1 h-full bg-[#0e0f12] flex flex-col overflow-hidden select-none">
-      {/* Top Preview Controls Bar */}
-      <div className="h-10 px-4 bg-[#111215] border-b border-white/[0.08] flex items-center justify-between text-xs text-zinc-400 z-20 flex-shrink-0">
-        <div className="flex items-center gap-2.5">
-          <span className="font-semibold text-zinc-200">미리보기</span>
-          <span className="text-white/10">|</span>
-          <span className="font-mono text-[11px] text-zinc-500">
+    <div className="relative flex-1 h-full min-w-0 bg-[#0b0c0f] flex flex-col overflow-hidden select-none">
+      {/* Floating Top-Left Canvas Status Pill (Figma style) */}
+      <div className="pointer-events-none absolute top-3.5 left-4 right-4 z-20 flex items-center justify-between gap-2">
+        <div className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-xl studio-glass text-[11px]">
+          <Monitor className="w-3.5 h-3.5 text-[#71cf9d]" />
+          <span className="font-mono tabular-nums text-zinc-200 font-medium">
             {canvasWidth} × {canvasHeight}
           </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-            <span className="text-zinc-500 hidden md:inline">배경 톤:</span>
-            <div className="flex items-center bg-white/[0.03] border border-white/[0.06] p-0.5 rounded-lg">
-              {[
-                { id: 'gray', label: '슬레이트 (권장)', short: '슬레이트' },
-                { id: 'dark', label: '어둡게', short: '다크' },
-                { id: 'light', label: '밝게', short: '라이트' },
-              ].map((tone) => (
-                <button
-                  key={tone.id}
-                  type="button"
-                  onClick={() => setPreviewBgTone(tone.id)}
-                  className={`px-2 py-0.5 rounded-md text-[10px] transition-colors cursor-pointer ${
-                    previewBgTone === tone.id
-                      ? 'bg-white/[0.08] text-white font-medium shadow-xs border border-white/[0.1]'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                  title={`미리보기 작업대: ${tone.label}`}
-                >
-                  {tone.short}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1 bg-white/[0.03] border border-white/[0.06] p-0.5 rounded-lg">
-            <button
-              type="button"
-              onClick={() => setZoomMultiplier((z) => Math.max(0.4, Number((z - 0.15).toFixed(2))))}
-              className="p-1 hover:text-white hover:bg-white/[0.06] rounded-md text-zinc-400 transition-colors cursor-pointer"
-              title="축소"
-            >
-              <ZoomOut className="w-3 h-3" />
-            </button>
-
-            <span className="font-mono text-[10px] px-1.5 min-w-[44px] text-center text-zinc-200 font-medium">
-              {Math.round(scale * 100)}%
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setZoomMultiplier((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
-              className="p-1 hover:text-white hover:bg-white/[0.06] rounded-md text-zinc-400 transition-colors cursor-pointer"
-              title="확대"
-            >
-              <ZoomIn className="w-3 h-3" />
-            </button>
-
-            <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
-
-            <button
-              type="button"
-              onClick={() => setZoomMultiplier(1)}
-              className={`px-2 py-0.5 rounded-md text-[10px] transition-colors cursor-pointer ${
-                zoomMultiplier === 1
-                  ? 'bg-white/[0.08] text-white font-medium border border-white/[0.1]'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-              title="화면 맞춤"
-            >
-              <RotateCcw className="w-2.5 h-2.5 inline mr-1" />
-              <span>맞춤</span>
-            </button>
-          </div>
+          <span className="text-white/15">·</span>
+          <span className="text-zinc-400 hidden sm:inline">
+            {isDragging
+              ? `위치 X ${posX}% · Y ${posY}%`
+              : isResizing
+              ? `크기 ${styleSettings.widgetWidth ?? 92}% × ${styleSettings.widgetHeight ?? 84}%`
+              : '위젯 드래그로 위치·크기 조절'}
+          </span>
         </div>
       </div>
 
       {/* Main Preview Workspace Container */}
       <div
         ref={containerRef}
-        className="flex-1 w-full h-full overflow-auto flex p-6 relative transition-colors duration-200"
+        className="flex-1 w-full h-full overflow-auto flex px-8 pt-12 pb-16 relative transition-colors duration-200"
         style={{
           ...(WORKSPACE_BG[previewBgTone] || WORKSPACE_BG.gray),
           backgroundSize: '24px 24px, 120px 120px, 120px 120px',
         }}
       >
         <div
-          className="m-auto relative flex-shrink-0 rounded-md overflow-hidden bg-black transition-[width,height] duration-75 ease-out"
+          className="m-auto relative flex-shrink-0 rounded-lg overflow-hidden bg-black transition-[width,height] duration-75 ease-out"
           style={{
             width: `${scaledWidth}px`,
             height: `${scaledHeight}px`,
             boxShadow:
-              '0 30px 60px -12px rgba(0, 0, 0, 0.75), 0 10px 24px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(255, 255, 255, 0.15)',
+              '0 32px 70px -16px rgba(0, 0, 0, 0.78), 0 12px 28px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.12)',
           }}
         >
           <div
@@ -298,6 +249,25 @@ export const CanvasPreview = ({
               isExport={false}
             />
 
+            {/* Preview-only Center Snap Guides (never rendered in ExportCanvas) */}
+            {isCenteredX && (
+              <div
+                className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 pointer-events-none z-20"
+                style={{
+                  borderLeft: `${Math.max(2, Math.round(2 * baseScale))}px dashed rgba(113, 207, 157, 0.85)`,
+                }}
+              />
+            )}
+            {isCenteredY && (
+              <div
+                className="absolute left-0 right-0 top-1/2 -translate-y-1/2 pointer-events-none z-20"
+                style={{
+                  borderTop: `${Math.max(2, Math.round(2 * baseScale))}px dashed rgba(113, 207, 157, 0.85)`,
+                }}
+              />
+            )}
+
+            {/* Preview-only Interactive Widget Selection Chrome */}
             {setStyleSettings && (
               <div
                 style={{
@@ -311,47 +281,137 @@ export const CanvasPreview = ({
               >
                 <div
                   onMouseDown={handleDragStart}
-                  className={`absolute -top-7 left-0 right-0 h-6 flex items-center justify-between px-2.5 rounded-t pointer-events-auto cursor-move transition-all ${
+                  className={`absolute left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 rounded-full pointer-events-auto cursor-move transition-all whitespace-nowrap ${
                     isDragging
-                      ? 'bg-[#5ea881] text-black shadow-lg font-semibold'
-                      : 'bg-[#1b1c22]/95 hover:bg-[#252834] text-[#dadde6] border border-white/10 opacity-70 hover:opacity-100 shadow-sm'
+                      ? 'bg-[#5ea881] text-zinc-950 shadow-xl font-semibold opacity-100'
+                      : 'bg-[#13151a]/[0.92] hover:bg-[#1b1f27] text-zinc-200 border border-white/15 opacity-75 hover:opacity-100 shadow-lg'
                   }`}
-                  style={{ fontSize: `${Math.max(10, Math.round(11 * baseScale))}px` }}
-                  title="드래그하여 위젯 위치를 원하는 곳으로 이동하세요"
+                  style={{
+                    top: `-${Math.round(36 * overlayScale)}px`,
+                    height: `${Math.round(28 * overlayScale)}px`,
+                    paddingLeft: `${Math.round(12 * overlayScale)}px`,
+                    paddingRight: `${Math.round(12 * overlayScale)}px`,
+                    gap: `${Math.round(7 * overlayScale)}px`,
+                    fontSize: `${Math.round(11.5 * overlayScale)}px`,
+                  }}
+                  title="드래그하여 위젯 위치를 이동하세요"
                 >
-                  <div className="flex items-center gap-1.5 font-medium">
-                    <Move className="w-3 h-3 flex-shrink-0" />
-                    <span>위치 이동</span>
-                    <span className="font-mono text-[9.5px] opacity-75">
-                      (X: {styleSettings.widgetPosX ?? 50}%, Y: {styleSettings.widgetPosY ?? 50}%)
-                    </span>
-                  </div>
-                  <span className="font-mono text-[9.5px] opacity-75 hidden sm:inline">
-                    크기: {styleSettings.widgetWidth ?? 92}% × {styleSettings.widgetHeight ?? 84}%
+                  <GripHorizontal
+                    style={{
+                      width: `${Math.round(14 * overlayScale)}px`,
+                      height: `${Math.round(14 * overlayScale)}px`,
+                    }}
+                  />
+                  <span>위치 이동</span>
+                  <span className="font-mono opacity-75">
+                    X {posX}% · Y {posY}%
                   </span>
                 </div>
 
                 <div
                   className={`absolute inset-0 pointer-events-none rounded-xl transition-all ${
                     isDragging || isResizing
-                      ? 'ring-2 ring-[#5ea881] ring-offset-2 ring-offset-black/50'
-                      : 'border border-dashed border-white/20 hover:border-white/40'
+                      ? 'ring-2 ring-[#71cf9d] shadow-[0_0_0_4px_rgba(94,168,129,0.18)]'
+                      : 'border border-dashed border-white/25 hover:border-[#71cf9d]/60'
                   }`}
                 />
 
                 <div
                   onMouseDown={handleResizeStart}
-                  className={`absolute -bottom-3 -right-3 w-6 h-6 rounded-full pointer-events-auto cursor-nwse-resize flex items-center justify-center transition-all ${
+                  className={`absolute rounded-full pointer-events-auto cursor-nwse-resize flex items-center justify-center transition-all ${
                     isResizing
-                      ? 'bg-[#5ea881] text-black scale-125 shadow-lg'
-                      : 'bg-[#22242e] border-2 border-[#5ea881]/80 text-[#5ea881] hover:bg-[#5ea881] hover:text-black hover:scale-110 shadow-md'
+                      ? 'bg-[#71cf9d] text-zinc-950 scale-125 shadow-xl'
+                      : 'bg-[#151820] border-2 border-[#71cf9d] text-[#71cf9d] hover:bg-[#71cf9d] hover:text-zinc-950 hover:scale-110 shadow-lg'
                   }`}
+                  style={{
+                    bottom: `-${Math.round(13 * overlayScale)}px`,
+                    right: `-${Math.round(13 * overlayScale)}px`,
+                    width: `${Math.round(26 * overlayScale)}px`,
+                    height: `${Math.round(26 * overlayScale)}px`,
+                  }}
                   title="모서리를 드래그하여 위젯 크기를 조절하세요"
                 >
-                  <Maximize2 className="w-3 h-3 rotate-90" />
+                  <Maximize2
+                    className="rotate-90"
+                    style={{
+                      width: `${Math.round(12 * overlayScale)}px`,
+                      height: `${Math.round(12 * overlayScale)}px`,
+                    }}
+                  />
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* Floating Bottom-Center Figma Control Dock */}
+      <div className="pointer-events-none absolute bottom-4 left-0 right-0 z-20 flex justify-center px-4">
+        <div className="pointer-events-auto inline-flex items-center gap-2.5 px-2.5 py-1.5 rounded-2xl studio-glass text-xs">
+          {/* Backdrop Tone Switcher */}
+          <div className="flex items-center gap-0.5 bg-white/[0.04] p-0.5 rounded-xl border border-white/[0.06]">
+            {[
+              { id: 'gray', label: '슬레이트' },
+              { id: 'dark', label: '다크' },
+              { id: 'light', label: '라이트' },
+            ].map((tone) => (
+              <button
+                key={tone.id}
+                type="button"
+                onClick={() => setPreviewBgTone(tone.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] transition-all cursor-pointer ${
+                  previewBgTone === tone.id
+                    ? 'bg-white/[0.11] text-white font-medium shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+                title={`작업대 배경 톤: ${tone.label}`}
+              >
+                {tone.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="w-px h-4 bg-white/[0.1]" />
+
+          {/* Zoom Controls */}
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => setZoomMultiplier((z) => Math.max(0.4, Number((z - 0.15).toFixed(2))))}
+              className="p-1.5 hover:text-white hover:bg-white/[0.08] rounded-lg text-zinc-400 transition-colors cursor-pointer"
+              title="축소"
+              aria-label="축소"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+
+            <span className="font-mono tabular-nums text-[11px] px-1.5 min-w-[46px] text-center text-zinc-200 font-medium">
+              {Math.round(scale * 100)}%
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setZoomMultiplier((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
+              className="p-1.5 hover:text-white hover:bg-white/[0.08] rounded-lg text-zinc-400 transition-colors cursor-pointer"
+              title="확대"
+              aria-label="확대"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setZoomMultiplier(1)}
+              className={`ml-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] transition-all cursor-pointer ${
+                zoomMultiplier === 1
+                  ? 'bg-[#5ea881]/[0.18] text-[#71cf9d] font-medium border border-[#5ea881]/30'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/[0.07] border border-transparent'
+              }`}
+              title="화면 크기에 맞추기"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>맞춤</span>
+            </button>
           </div>
         </div>
       </div>
