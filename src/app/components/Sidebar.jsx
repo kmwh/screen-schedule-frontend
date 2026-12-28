@@ -20,6 +20,7 @@ export const Sidebar = ({
   scheduleItemCount = 0,
   todoRemainingCount = 0,
   onOpenReset,
+  onGoHome,
 }) => {
   const { user, isLoggedIn, openAuthModal, logout, syncStatus, isSyncing, lastSavedTime } =
     useGoogleAuth();
@@ -67,13 +68,22 @@ export const Sidebar = ({
       <div className="h-[52px] flex items-center border-b border-white/[0.06] px-3">
         {!isCollapsed ? (
           <div className="w-full flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#5ea881]/25 to-[#5ea881]/5 border border-[#5ea881]/35 flex items-center justify-center text-[#71cf9d] flex-shrink-0 studio-bevel">
+            <a
+              href="/"
+              onClick={(e) => {
+                if (!onGoHome || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                onGoHome();
+              }}
+              className="flex items-center gap-2.5 min-w-0 group"
+              title="홈(랜딩 페이지)으로 이동"
+            >
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#5ea881]/25 to-[#5ea881]/5 border border-[#5ea881]/35 flex items-center justify-center text-[#71cf9d] flex-shrink-0 studio-bevel transition-transform group-hover:scale-105">
                 <LayoutTemplate className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-semibold text-[13px] tracking-tight text-zinc-100 truncate">
+                  <span className="font-semibold text-[13px] tracking-tight text-zinc-100 group-hover:text-white truncate">
                     DeskCanvas
                   </span>
                 </div>
@@ -81,7 +91,7 @@ export const Sidebar = ({
                   Studio
                 </span>
               </div>
-            </div>
+            </a>
             <button
               type="button"
               onClick={() => setIsCollapsed(true)}
