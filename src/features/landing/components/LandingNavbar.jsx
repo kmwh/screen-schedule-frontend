@@ -1,5 +1,6 @@
 import React from 'react';
-import { LayoutTemplate, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { DeskCanvasLogo } from '@/shared/components/DeskCanvasLogo';
 
 export const LandingNavbar = ({ onNavigate, onOpenStudio, currentPath = '/' }) => {
   const handleLinkClick = (e, path) => {
@@ -17,9 +18,10 @@ export const LandingNavbar = ({ onNavigate, onOpenStudio, currentPath = '/' }) =
           onClick={(e) => handleLinkClick(e, '/')}
           className="flex items-center gap-2.5 group"
         >
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#5ea881]/25 to-[#5ea881]/5 border border-[#5ea881]/35 flex items-center justify-center text-[#71cf9d] studio-bevel transition-transform group-hover:scale-105">
-            <LayoutTemplate className="w-3.5 h-3.5" />
-          </div>
+          <DeskCanvasLogo
+            variant="badge"
+            className="w-7 h-7 flex-shrink-0 transition-transform group-hover:scale-105"
+          />
           <div className="flex items-baseline gap-1.5">
             <span className="font-semibold text-[13.5px] tracking-tight text-zinc-100">
               DeskCanvas

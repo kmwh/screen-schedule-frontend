@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutTemplate } from 'lucide-react';
+import { DeskCanvasLogo } from '@/shared/components/DeskCanvasLogo';
 
 export const LandingFooter = ({ onNavigate, onOpenStudio }) => {
   const handleLinkClick = (e, path) => {
@@ -19,9 +19,7 @@ export const LandingFooter = ({ onNavigate, onOpenStudio }) => {
               onClick={(e) => handleLinkClick(e, '/')}
               className="inline-flex items-center gap-2.5"
             >
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#5ea881]/25 to-[#5ea881]/5 border border-[#5ea881]/35 flex items-center justify-center text-[#71cf9d]">
-                <LayoutTemplate className="w-3.5 h-3.5" />
-              </div>
+              <DeskCanvasLogo variant="badge" className="w-7 h-7 flex-shrink-0" />
               <span className="font-semibold text-sm tracking-tight text-zinc-100">
                 DeskCanvas
               </span>

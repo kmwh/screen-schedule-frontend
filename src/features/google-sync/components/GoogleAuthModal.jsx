@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Cloud, AlertCircle, Loader2, ShieldCheck, RefreshCw, Laptop } from 'lucide-react';
+import { DeskCanvasLogo } from '@/shared/components/DeskCanvasLogo';
 import { GoogleLogoIcon } from '@/shared/components/GoogleLogoIcon';
 import { useGoogleAuth } from '../context/GoogleAuthContext';
 
@@ -73,9 +74,7 @@ export const GoogleAuthModal = () => {
         {/* Header */}
         <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between bg-[#101216]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#5ea881]/15 border border-[#5ea881]/30 flex items-center justify-center text-[#71cf9d]">
-              <Cloud className="w-4 h-4" />
-            </div>
+            <DeskCanvasLogo variant="badge" className="w-8 h-8 flex-shrink-0" />
             <div>
               <h3 className="text-[13.5px] font-semibold text-zinc-100 leading-tight">
                 Google Drive 클라우드 연동

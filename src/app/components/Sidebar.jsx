@@ -4,11 +4,11 @@ import {
   CheckSquare,
   PanelLeftClose,
   PanelLeftOpen,
-  LayoutTemplate,
   LogOut,
   RotateCcw,
   Cloud,
 } from 'lucide-react';
+import { DeskCanvasLogo } from '@/shared/components/DeskCanvasLogo';
 import { GoogleLogoIcon } from '@/shared/components/GoogleLogoIcon';
 import { useGoogleAuth } from '@/features/google-sync';
 
@@ -78,9 +78,10 @@ export const Sidebar = ({
               className="flex items-center gap-2.5 min-w-0 group"
               title="홈(랜딩 페이지)으로 이동"
             >
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#5ea881]/25 to-[#5ea881]/5 border border-[#5ea881]/35 flex items-center justify-center text-[#71cf9d] flex-shrink-0 studio-bevel transition-transform group-hover:scale-105">
-                <LayoutTemplate className="w-3.5 h-3.5" />
-              </div>
+              <DeskCanvasLogo
+                variant="badge"
+                className="w-7 h-7 flex-shrink-0 transition-transform group-hover:scale-105"
+              />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-[13px] tracking-tight text-zinc-100 group-hover:text-white truncate">
@@ -110,7 +111,10 @@ export const Sidebar = ({
             title="사이드바 펼치기"
             aria-label="사이드바 펼치기"
           >
-            <LayoutTemplate className="w-4 h-4 block group-hover:hidden" />
+            <DeskCanvasLogo
+              variant="mark"
+              className="w-5 h-5 block group-hover:hidden"
+            />
             <PanelLeftOpen className="w-4 h-4 hidden group-hover:block text-[#71cf9d]" />
           </button>
         )}

@@ -8,6 +8,7 @@ import {
   Sparkles,
   Folder,
 } from 'lucide-react';
+import { DeskCanvasLogo } from '@/shared/components/DeskCanvasLogo';
 
 const DEMO_THEMES = [
   {
@@ -412,7 +413,10 @@ export const InteractiveShowcase = ({ onOpenStudio }) => {
               isDark ? 'text-white/20' : 'text-black/25'
             }`}
           >
-            <span>DESKCANVAS</span>
+            <span className="inline-flex items-center gap-1">
+              <DeskCanvasLogo variant="mono" className="w-2.5 h-2.5 flex-shrink-0" />
+              <span>DESKCANVAS</span>
+            </span>
             <span>3840 × 2160</span>
           </div>
         </div>

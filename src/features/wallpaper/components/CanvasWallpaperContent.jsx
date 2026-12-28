@@ -1,4 +1,5 @@
 import React from 'react';
+import { DeskCanvasLogo } from '@/shared/components/DeskCanvasLogo';
 import { isDarkColor, hexToRgba, isValidHex } from '@/shared/utils/colorUtils';
 import { GRADIENT_PRESETS } from '../constants';
 import { calculateWidgetBounds } from '../utils/widgetLayout';
@@ -207,7 +208,17 @@ export const CanvasWallpaperContent = ({
           isBgDark ? 'text-white/20' : 'text-black/25'
         }`}
       >
-        <span>DESKCANVAS</span>
+        <span className="inline-flex items-center gap-1.5">
+          <DeskCanvasLogo
+            variant="mono"
+            className="flex-shrink-0"
+            style={{
+              width: `${Math.round(11 * baseScale)}px`,
+              height: `${Math.round(11 * baseScale)}px`,
+            }}
+          />
+          <span>DESKCANVAS</span>
+        </span>
         <span>
           {resolutionWidth} × {resolutionHeight}
         </span>
